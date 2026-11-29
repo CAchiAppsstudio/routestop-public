@@ -92,7 +92,8 @@ a.quiet-button { display: inline-flex; align-items: center; }
   --studio-width: min(calc(100vw - 5rem), 71rem);
   --ink-travel-x: calc(var(--studio-width) / 4);
   --ink-travel-y: -2.2rem;
-  --ink-intro-scale: 1.55;
+  --ink-intro-scale: 1.9;
+  --ink-signed-in-scale: 2.15;
   width: var(--studio-width);
   min-height: calc(100svh - 4.4rem);
   display: grid;
@@ -141,7 +142,10 @@ a.quiet-button { display: inline-flex; align-items: center; }
   padding-block: clamp(2.2rem, 8vh, 5.6rem) 3rem;
 }
 .studio-signed-in .studio-identity { width: 100%; }
-.studio-signed-in .ink-signature { width: clamp(8.5rem, 17vw, 11rem); }
+.studio-signed-in .ink-signature {
+  --ink-intro-scale: var(--ink-signed-in-scale);
+  width: clamp(8.5rem, 17vw, 11rem);
+}
 .studio-signed-in .studio-interaction { max-width: 44rem; padding: 0; border: 0; }
 .studio-signed-in .projects h2 {
   font-size: clamp(1.35rem, 3vw, 1.85rem);
@@ -150,7 +154,12 @@ a.quiet-button { display: inline-flex; align-items: center; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-studio-intro] .studio-home {
-    --ink-dock-start: 3.46s;
+    --ink-brush-duration: 1.95s;
+    --ink-pixels-start: calc(var(--ink-brush-duration) + .08s);
+    --ink-phone-start: calc(var(--ink-pixels-start) + 1.21s);
+    --ink-phone-duration: .55s;
+    --ink-phone-end: calc(var(--ink-phone-start) + var(--ink-phone-duration));
+    --ink-dock-start: calc(var(--ink-phone-end) + .20s);
     --ink-dock-duration: .4s;
     --ink-ui-start: calc(var(--ink-dock-start) + var(--ink-dock-duration));
   }
@@ -159,10 +168,12 @@ a.quiet-button { display: inline-flex; align-items: center; }
   [data-studio-intro] .ink-signature {
     animation: ink-dock var(--ink-dock-duration) var(--ink-dock-start) cubic-bezier(.24, .7, .24, 1) backwards;
   }
-  [data-studio-intro] .ink-brush { animation: ink-draw 1.42s .04s cubic-bezier(.36, .20, .51, 1) backwards; }
+  [data-studio-intro] .ink-brush {
+    animation: ink-draw var(--ink-brush-duration) .04s cubic-bezier(.36, .20, .51, 1) backwards;
+  }
   [data-studio-intro] .ink-pixels > use {
     --ink-pixel-order: 0;
-    animation: ink-appear .055s calc(1.50s + var(--ink-pixel-order) * .058s) ease-out backwards;
+    animation: ink-appear .055s calc(var(--ink-pixels-start) + var(--ink-pixel-order) * .058s) ease-out backwards;
   }
   .ink-pixels > use:nth-child(2) { --ink-pixel-order: 1; }
   .ink-pixels > use:nth-child(3) { --ink-pixel-order: 2; }
@@ -183,10 +194,18 @@ a.quiet-button { display: inline-flex; align-items: center; }
   .ink-pixels > use:nth-child(18) { --ink-pixel-order: 17; }
   .ink-pixels > use:nth-child(19) { --ink-pixel-order: 18; }
   .ink-pixels > use:nth-child(20) { --ink-pixel-order: 19; }
-  [data-studio-intro] .ink-complete { animation: ink-appear .075s 2.66s ease-out backwards; }
-  [data-studio-intro] .ink-phone { animation: ink-draw .55s 2.71s cubic-bezier(.26, .51, .39, 1) backwards; }
-  [data-studio-intro] .ink-phone-complete { animation: ink-appear .09s 3.26s ease-out backwards; }
-  [data-studio-intro] .ink-wordmark { animation: ink-appear .17s 3.27s ease-out backwards; }
+  [data-studio-intro] .ink-complete {
+    animation: ink-appear .075s calc(var(--ink-phone-start) - .05s) ease-out backwards;
+  }
+  [data-studio-intro] .ink-phone {
+    animation: ink-draw var(--ink-phone-duration) var(--ink-phone-start) cubic-bezier(.26, .51, .39, 1) backwards;
+  }
+  [data-studio-intro] .ink-phone-complete {
+    animation: ink-appear .09s var(--ink-phone-end) ease-out backwards;
+  }
+  [data-studio-intro] .ink-wordmark {
+    animation: ink-appear .17s calc(var(--ink-phone-end) + .01s) ease-out backwards;
+  }
 
   [data-studio-intro] .studio-home:has(#main:target) :is(
     .topbar, .studio-interaction, .ink-signature, .ink-brush, .ink-pixels > use,
@@ -413,7 +432,8 @@ button:disabled { opacity: .57; cursor: default; }
     --studio-width: calc(100vw - 2.25rem);
     --ink-mobile-width: clamp(9.5rem, 32vw, 13rem);
     --ink-mobile-padding: clamp(1.55rem, 4vh, 2.75rem);
-    --ink-intro-scale: 1.47;
+    --ink-intro-scale: 2.05;
+    --ink-signed-in-scale: 2.28;
     --ink-travel-x: 0px;
     --ink-travel-y: max(0px, calc(50svh - 3.8rem - var(--ink-mobile-padding) - var(--ink-mobile-width) * .32));
     grid-template-columns: minmax(0, 1fr);
@@ -441,8 +461,17 @@ button:disabled { opacity: .57; cursor: default; }
   .incident summary { flex-wrap: wrap; }
   .project-row { min-height: 5.4rem; }
 }
+@media (max-width: 23rem) {
+  .studio-layout {
+    --ink-intro-scale: 1.85;
+    --ink-signed-in-scale: 2.07;
+  }
+}
 @media (max-height: 30rem) {
-  .studio-layout { --ink-intro-scale: 1.2; }
+  .studio-layout {
+    --ink-intro-scale: 1.2;
+    --ink-signed-in-scale: 1.2;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .button, .project-row, .project-arrow, .signin-form .button span { transition: none; }
