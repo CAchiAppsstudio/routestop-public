@@ -1,21 +1,20 @@
 (() => {
-  const key = "cachi-studio:ink-intro-seen";
   const root = document.documentElement;
-  const navigation = window.performance.getEntriesByType("navigation")[0];
-  let showIntro = navigation?.type === "reload";
-  for (const name of ["localStorage", "sessionStorage"]) {
-    try {
-      const storage = window[name];
-      if (!storage.getItem(key)) {
-        storage.setItem(key, "1");
-        showIntro = true;
-      }
-      break;
-    } catch {
-      // Try the next storage option if the browser blocks this one.
-    }
+  const page = new URL(window.location.href);
+  const navigationType = window.performance.getEntriesByType?.("navigation")[0]?.type;
+  const returningToStudio = page.hash === "#retour-studio";
+  const opensRouteStop = page.searchParams.get("ouvrir") === "routestop";
+
+  if (!opensRouteStop && navigationType !== "back_forward" &&
+      (navigationType === "reload" || !returningToStudio)) {
+    root.setAttribute("data-studio-intro", "");
   }
-  if (showIntro) root.setAttribute("data-studio-intro", "");
+
+  if (returningToStudio) {
+    page.hash = "";
+    window.history.replaceState(window.history.state, "", page);
+  }
+
   window.addEventListener("pageshow", event => {
     if (event.persisted) root.removeAttribute("data-studio-intro");
   });

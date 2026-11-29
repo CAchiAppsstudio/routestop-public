@@ -40,7 +40,7 @@ def studio_routestop(page: str) -> str:
         '  </head>': '    <link rel="stylesheet" href="./entry.css" />\n  </head>',
         '      <div class="top-actions">': (
             '      <div class="top-actions">\n'
-            '        <a class="ghost studio-back" href="../">← Accueil du studio</a>\n'
+            '        <a class="ghost studio-back" href="../#retour-studio">← Accueil du studio</a>\n'
             '        <a class="ghost studio-back hidden" id="studio-security-link" href="../securite/">Sécurité</a>'
         ),
         '    <main class="layout">': (
