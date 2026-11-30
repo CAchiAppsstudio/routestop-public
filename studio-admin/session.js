@@ -69,7 +69,7 @@
     return { form, factorLabel, factor, code, button };
   }
 
-  function mount({ home = false, allowEnrollment = false, onAccess }) {
+  function mount({ home = false, giftList = false, allowEnrollment = false, onAccess }) {
     const gate = document.querySelector("[data-gate]");
     const status = document.querySelector("[data-access-status]");
     const connect = document.querySelector("[data-connect]");
@@ -152,6 +152,9 @@
 
         signedIn = true;
         const userId = session.user.id;
+        const giftMembership = () => home || giftList
+          ? client.from("studio_gift_admins").select("user_id").eq("user_id", userId).maybeSingle()
+          : Promise.resolve({ data: null });
         const { currentLevel, nextLevel } = await mfaLevels();
         if (request !== revision) return;
         if (currentLevel !== "aal2" && nextLevel === "aal2") {
@@ -166,13 +169,14 @@
           return;
         }
         if (currentLevel !== "aal2") {
-          const [pod, route] = await Promise.all([
+          const [pod, route, gifts] = await Promise.all([
             client.from("studio_podlegacy_admins").select("user_id").eq("user_id", userId).maybeSingle(),
             client.from("admin_users").select("id").eq("id", userId).maybeSingle(),
+            giftMembership(),
           ]);
           if (request !== revision) return;
-          if (pod.error || route.error) throw pod.error ?? route.error;
-          const eligible = Boolean(pod.data || route.data);
+          if (pod.error || route.error || gifts.error) throw pod.error ?? route.error ?? gifts.error;
+          const eligible = giftList ? Boolean(gifts.data) : Boolean(pod.data || route.data || gifts.data);
           if (eligible && allowEnrollment) {
             render({ granted: { userId, enrollmentOnly: true }, signedIn: true });
           } else {
@@ -185,24 +189,27 @@
           return;
         }
 
-        const [pod, route] = await Promise.all([
+        const [pod, route, gifts] = await Promise.all([
           client.from("studio_podlegacy_admins").select("user_id").eq("user_id", userId).maybeSingle(),
           home ? client.rpc("is_admin") : Promise.resolve({ data: false }),
+          giftMembership(),
         ]);
         if (request !== revision) return;
 
         const podLegacy = Boolean(pod.data);
         const routeStop = route.data === true;
-        if (podLegacy || routeStop) {
-          render({ granted: { userId, podLegacy, routeStop }, signedIn: true });
-          if (pod.error || route.error) {
+        const giftAdmin = Boolean(gifts.data);
+        if (giftList ? giftAdmin : podLegacy || routeStop || giftAdmin) {
+          render({ granted: { userId, podLegacy, routeStop, giftAdmin }, signedIn: true });
+          if (pod.error || route.error || gifts.error) {
             showWarning("Un accès n’a pas pu être vérifié. Actualise la page pour réessayer.");
           }
-        } else if (pod.error || route.error) {
+        } else if (pod.error || route.error || gifts.error) {
           render({ message: "Impossible de vérifier les droits de ce compte.", canRetry: true, signedIn: true });
         } else {
           render({ message: home ? "Ce compte n’a pas accès à ces espaces d’administration." :
-            "Ce compte n’a pas accès à l’administration de PodLegacy.", signedIn: true });
+            giftList ? "Ce compte n’a pas accès à la Liste cadeaux." :
+              "Ce compte n’a pas accès à l’administration de PodLegacy.", signedIn: true });
         }
       } catch {
         if (request === revision) {

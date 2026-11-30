@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffffff">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ubvvtmrnczqgoiavijfp.supabase.co; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Liste cadeaux · CachiAppsStudio</title>
+  <link rel="icon" type="image/png" href="../assets/cachi-appsstudio-logo-928a21d052bb.png">
+  <link rel="stylesheet" href="../style.css?v=20261130-gifts">
+  <script defer src="/admin/config.js"></script>
+  <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
+  <script defer src="../session.js?v=20261130-gifts"></script>
+  <script defer src="./workspace.js?v=20261130-gifts"></script>
+</head>
+<body class="gift-workspace">
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="../#retour-studio" aria-label="Accueil CachiAppsStudio">
+        <span class="brand-image"><img src="../assets/cachi-appsstudio-logo-928a21d052bb.png" alt="" width="220" height="194"></span>
+        <span>CachiAppsStudio</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="quiet-button" href="../securite/" data-security hidden>Sécurité</a>
+        <button type="button" class="quiet-button" data-sign-out hidden>Se déconnecter</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell" id="main" tabindex="-1">
+    <nav class="breadcrumb" aria-label="Navigation"><a href="../#retour-studio">← Accueil du studio</a></nav>
+    <header class="app-banner">
+      <img class="app-icon" src="../gift-icon.svg" alt="" width="80" height="80">
+      <h1>Liste cadeaux</h1>
+    </header>
+    <div class="access-panel" data-gate hidden>
+      <h2>Connexion</h2>
+      <p class="access-status" role="status" data-access-status>Vérification de la connexion…</p>
+      <div class="access-actions">
+        <a class="button" href="https://routestop.fr/admin/" target="_blank" rel="noreferrer" data-connect hidden>Se connecter via RouteStop</a>
+        <button class="button secondary" type="button" data-refresh-access hidden>Vérifier ma connexion</button>
+        <a class="button" href="https://admin.cachiappsstudio.fr/securite/" data-enroll-link hidden>Configurer le code</a>
+      </div>
+      <form class="form signin-form" method="post" data-login hidden>
+        <label>Adresse e-mail<input type="email" name="email" autocomplete="username" required></label>
+        <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="button" type="submit">Se connecter <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+    <noscript><p>Active JavaScript pour ouvrir l’administration.</p></noscript>
+    <p class="message warning" role="alert" data-session-error hidden></p>
+    <div data-workspace hidden>
+      <div class="section-head gift-head">
+        <label class="form gift-recipient">Liste de <select data-recipient>
+          <option value="anthony">Anthony</option>
+          <option value="ludivine">Ludivine</option>
+        </select></label>
+        <a class="quiet-button" href="https://liste-cadeau.cachitest.chatgpt.site/?pour=anthony&amp;theme=noel" target="_blank" rel="noopener noreferrer" data-public-list>Voir la liste publique ↗</a>
+      </div>
+      <p class="message" data-feedback role="status" hidden></p>
+      <section class="work-section" aria-label="Gérer les cadeaux">
+        <div class="work-grid">
+          <div class="panel">
+            <h2>Sur la liste</h2>
+            <p class="helper" data-list-status role="status"></p>
+            <button class="quiet-button" type="button" data-retry hidden>Réessayer</button>
+            <ul class="record-list" data-gift-list></ul>
+          </div>
+          <div class="form-panel gift-form-panel">
+            <h2>Ajouter un cadeau</h2>
+            <form class="form" method="post" data-gift-form>
+              <label>Nom du cadeau<input name="title" required maxlength="150"></label>
+              <label>Lien du produit<input type="url" name="url" inputmode="url" required maxlength="2000" placeholder="https://"></label>
+              <label>Catégorie (facultatif)<input name="category" maxlength="60" placeholder="Ex. Cartes cadeaux"></label>
+              <label>Variante ou détail (facultatif)<input name="description" maxlength="300" placeholder="Ex. Taille M, couleur noire"></label>
+              <button class="button" type="submit" disabled>Ajouter à la liste</button>
+            </form>
+          </div>
+        </div>
+      </section>
+      <dialog class="gift-dialog" data-remove-dialog aria-labelledby="remove-title">
+        <h2 id="remove-title">Retirer ce cadeau ?</h2>
+        <p data-remove-copy></p>
+        <form method="dialog" class="gift-dialog-actions">
+          <button class="quiet-button" value="cancel" autofocus>Annuler</button>
+          <button class="button" value="remove">Retirer de la liste</button>
+        </form>
+      </dialog>
+    </div>
+  </main>
+</body>
+</html>

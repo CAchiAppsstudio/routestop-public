@@ -454,3 +454,20 @@ button:disabled { opacity: .57; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .button, .project-row, .project-arrow, .signin-form .button span { transition: none; }
 }
+
+.gift-project { --project-hover: #fff4f2; }
+.drive-project { --project-hover: #eff8f3; }
+.gift-workspace main { max-width: 66rem; padding-bottom: 2.5rem; }
+.gift-workspace .access-panel { max-width: 27rem; padding-block: 1.8rem; }
+.gift-head { margin-top: 1.4rem; align-items: end; }
+.gift-head .gift-recipient { display: grid; gap: .24rem; min-width: 10rem; }
+.gift-workspace .work-section { margin-top: 1rem; }
+.gift-workspace :is(.panel, .form-panel) h2 { font-size: clamp(1.18rem, 2.35vw, 1.55rem); }
+.gift-form-panel .form { margin-top: 1rem; }
+.gift-workspace .record-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem 1rem; }
+.gift-workspace .record-list > li > div { min-width: 0; }
+.gift-workspace [data-retry] { margin-top: .5rem; }
+.gift-dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--line); border-radius: .85rem; color: var(--text); background: var(--background); }
+.gift-dialog::backdrop { background: rgb(0 0 0 / .36); }
+.gift-dialog p { margin-top: .65rem; overflow-wrap: anywhere; }
+.gift-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.2rem; }

@@ -86,7 +86,7 @@ def main() -> None:
     headers = HEADERS + "".join(
         f"\n{path}\n  Content-Security-Policy: {policy}\n"
         for paths, policy in (
-            (("/", "/index.html", "/podlegacy", "/podlegacy/*"), STUDIO_CSP),
+            (("/", "/index.html", "/podlegacy", "/podlegacy/*", "/cadeaux", "/cadeaux/*"), STUDIO_CSP),
             (("/securite", "/securite/*"), SECURITY_CSP),
             (("/routestop", "/routestop/*"), ROUTESTOP_CSP),
         )
