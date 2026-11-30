@@ -78,6 +78,7 @@
 
   const state = {
     home: null,
+    areaChecks: null,
     reports: [],
     data: null,
     fuelLinkCandidates: null,
@@ -360,6 +361,7 @@
 
   function clearState() {
     state.home = null;
+    state.areaChecks = null;
     state.reports = [];
     state.data = null;
     state.fuelLinkCandidates = null;
@@ -517,19 +519,24 @@
     );
   }
 
+  async function loadAreaChecks() {
+    const rows = await query(client.from('admin_area_review_checks').select('dossier_id,verified_at'));
+    return new Map(rows.map(row => [row.dossier_id, row.verified_at]));
+  }
+
+  async function saveAreaCheck(id) {
+    const table = () => client.from('admin_area_review_checks');
+    const { data, error } = await table().insert({ dossier_id: id }).select('dossier_id,verified_at').single();
+    if (error && error.code !== '23505') throw error;
+    const row = error ? await query(table().select('dossier_id,verified_at').eq('dossier_id', id).single()) : data;
+    state.areaChecks?.set(id, row.verified_at);
+    if (state.home) renderHome();
+    return row;
+  }
+
   async function loadView(view, force = false) {
     if (!client || !session || state.loading.has(view)) return;
-    if (view === 'areas') {
-      if (!window.RouteStopAreaReview) {
-        $('areas-view').innerHTML = errorMarkup('Le dossier des aires est indisponible. Recharge la page.');
-        showFeedback('Dossier non chargé.');
-        return;
-      }
-      window.RouteStopAreaReview.mount($('areas-view'));
-      showFeedback('Dossier du 18/10/2026 · lecture seule');
-      return;
-    }
-    if (state.loaded.has(view) && !force) {
+    if (view !== 'areas' && state.loaded.has(view) && !force) {
       renderView(view);
       return;
     }
@@ -544,16 +551,20 @@
         state.syncStatus = await queryOptional(client.rpc('admin_sync_status_v1'), null);
       }
       if (view === 'home') {
-        const [home, operations, emailQuota, downloads] = await Promise.all([
+        const [home, operations, emailQuota, downloads, areaChecks] = await Promise.all([
           query(client.rpc('admin_home_v2')),
           query(client.rpc('admin_operations_v1')),
           query(client.rpc('admin_email_quota_v1')),
           queryOptional(client.rpc('admin_store_downloads_v1'), null),
+          loadAreaChecks().catch(() => null),
         ]);
         state.home = home;
         state.operations = operations;
         state.emailQuota = emailQuota;
         state.storeDownloads = downloads;
+        state.areaChecks = areaChecks;
+      } else if (view === 'areas') {
+        state.areaChecks = await loadAreaChecks();
       } else if (view === 'actions') {
         state.reports = await query(client
           .from('station_reports')
@@ -604,6 +615,7 @@
 
   function renderView(view) {
     if (view === 'home') renderHome();
+    else if (view === 'areas') window.RouteStopAreaReview.mount($('areas-view'), state.areaChecks, saveAreaCheck);
     else if (view === 'actions') renderReports();
     else if (view === 'data') renderData();
     else if (view === 'links') renderFuelLinks();
@@ -630,7 +642,7 @@
     const reviews = rows.filter(isOsmReviewOnly).length;
     const recentWaiting = rows.filter(run => isSyncDataFresh(run) && run.metadata?.deferred).length;
     const pendingReports = payload.reports?.pending;
-    const dossierCount = window.RouteStopAreaReviewData?.pending?.length;
+    const dossierCount = state.areaChecks && window.RouteStopAreaReviewData?.pending?.filter(record => !state.areaChecks.has(record.id)).length;
     const downloads = storeDownloadSummary(state.storeDownloads);
     const count = value => value == null ? '—' : formatNumber(value);
     const cards = [
