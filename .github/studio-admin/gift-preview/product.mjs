@@ -62,8 +62,40 @@ function euAmount(input, requireEuro = false) {
   return value >= 0 && value <= 9999999 ? value : null;
 }
 
-function textField(value) {
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 150) : "";
+function shortNfcTitle(title, source) {
+  const head = title.split(/[,;，]/, 1)[0];
+  if (!/\bNFC\b/i.test(head) || /\b(?:lecteur|graveur|imprimante|terminal|porte[- ]clés?|bracelet|bague)\b/i.test(head)) return "";
+  const chip = title.match(/\bNTAG\s*[- ]?\s*(21[356])\b/i) ?? source.match(/\((21[356])\)\s*$/);
+  const quantity = title.match(/\b(?:lot|pack) de (\d{1,5})\b/i)
+    ?? title.match(/\b(\d{1,5})\s*(?:pièces?|pcs|autocollants?|cartes?|étiquettes?|tags?)\b/i);
+  const isSticker = /\b(?:autocollants?|stickers?)\b/i.test(title);
+  const isCard = /\bcartes?\b/i.test(title);
+  const isTag = /(?:^|\s)(?:tags?|étiquettes?|puces?)(?=\s|$)/i.test(title);
+  if (!isSticker && !isCard && !isTag) return "";
+  const type = isSticker ? "Autocollant" : isCard ? "Carte" : "Étiquette";
+  const variant = chip ? " NTAG" + chip[1] : "";
+  if (quantity) {
+    return quantity[1] + " " + type.toLocaleLowerCase("fr") + (quantity[1] === "1" ? "" : "s") + " NFC" + variant;
+  }
+  return type + " NFC" + variant;
+}
+
+function shortTitle(value) {
+  if (typeof value !== "string") return "";
+  const source = value.replace(/\s+/g, " ").trim().split(/\s+\|\s+/, 1)[0];
+  const title = source.split(/\s+[-–—]?\s*(?:pour tous les|pour toutes les|compatible avec la plupart des|idéal pour)\s+/i, 1)[0]
+    .replace(/[ ,;，–—-]+$/, "");
+  const nfc = shortNfcTitle(title, source);
+  if (nfc) return nfc;
+  if (title.length <= 64) return title;
+
+  const firstPart = title.split(/[,;，]\s+(?=\p{L})/u, 1)[0];
+  if (firstPart.length >= 18 && firstPart.length <= 64) return firstPart;
+  const limit = Array.from(title).slice(0, 65).join("");
+  const words = limit.replace(/\s+\S*$/, "");
+  return (words || Array.from(limit).slice(0, 64).join(""))
+    .replace(/\s+(?:de|du|des|et|avec|pour|en|à|sur|la|le|les|un|une)$/i, "")
+    .replace(/[ ,;，–—-]+$/, "");
 }
 
 function metadata(document, key) {
@@ -120,7 +152,7 @@ function amazonProduct(document, url) {
   const asin = asinFrom(url);
   const selected = document.querySelector("#ASIN")?.getAttribute("value");
   if (selected && selected.toUpperCase() !== asin) return null;
-  const title = textField(document.querySelector("#productTitle")?.textContent);
+  const title = shortTitle(document.querySelector("#productTitle")?.textContent);
   if (!title) return null;
   const picture = document.querySelector("#landingImage, #imgBlkFront");
   const image = imageUrl([picture?.getAttribute("data-old-hires"), picture?.getAttribute("src")], url);
@@ -151,7 +183,7 @@ export function extractProduct(html, url) {
   const document = parse(html);
   if (amazonHosts.has(url.hostname)) return amazonProduct(document, url);
   const product = productFrom(document, url);
-  const title = textField(product?.name || metadata(document, "og:title"));
+  const title = shortTitle(product?.name || metadata(document, "og:title"));
   const image = imageUrl([
     ...(Array.isArray(product?.image) ? product.image : [product?.image]),
     metadata(document, "og:image:secure_url"),

@@ -15,10 +15,32 @@ const html = `
 
 Deno.test("Amazon imports the exact variant's current price and main photo", () => {
   assert.deepEqual(extractProduct(html, new URL(amazonUrl)), {
-    title: "60 autocollants NFC & étiquettes", image: photo, price: 8.49,
+    title: "60 autocollants NFC", image: photo, price: 8.49,
   });
   assert.equal(extractProduct(html.replace('value="B0HB4PS5CX"', 'value="B09NNKRZ97"'), new URL(amazonUrl)), null);
   assert.equal(extractProduct(html, new URL(amazonUrl + "?smid=SPECIFIC")).price, null);
+});
+
+Deno.test("Long titles retain the product, quantity and important variant", () => {
+  const imported = title => extractProduct(html.replace(" 60 autocollants NFC &amp; étiquettes ", title), new URL(amazonUrl)).title;
+  assert.equal(
+    imported("Lot de 50 NFC Tag Ntag215 Carte NFC Programmable Autocollant NFC Puce NFC Programmable 504 octets，pour Tous les Smartphones et Appareils Compatibles NFC 50pcs"),
+    "50 autocollants NFC NTAG215",
+  );
+  assert.equal(
+    imported("60 Pièces Tag NFC, NFC Autocollants, Puce NFC programmable, Pour tous les téléphones et appareils compatibles NFC (213)"),
+    "60 autocollants NFC NTAG213",
+  );
+  assert.equal(
+    imported("Anker Chargeur universel 100 W, compact, GaN, USB-C, Charge rapide avec câble et prises internationales"),
+    "Anker Chargeur universel 100 W",
+  );
+  assert.equal(
+    imported("Lecteur de carte NFC ACR122U, lecteur USB programmable pour tous les autocollants NTAG215"),
+    "Lecteur de carte NFC ACR122U, lecteur USB programmable",
+  );
+  assert.equal(imported("Porte-clés NFC NTAG215"), "Porte-clés NFC NTAG215");
+  assert.ok(imported("Pochette de voyage imperméable pour appareil photo avec compartiments réglables").length <= 64);
 });
 
 Deno.test("Regular shops import only an unambiguous euro offer", () => {
