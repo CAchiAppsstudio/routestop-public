@@ -26,6 +26,7 @@ HEADERS = """/*
 """
 SUPABASE = "ubvvtmrnczqgoiavijfp.supabase.co"
 STUDIO_CSP = f"default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://{SUPABASE}; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+GIFT_CSP = STUDIO_CSP.replace("img-src 'self';", "img-src 'self' https:;")
 SECURITY_CSP = STUDIO_CSP.replace("img-src 'self';", "img-src 'self' data:;")
 ROUTESTOP_CSP = f"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://{SUPABASE} wss://{SUPABASE}; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
@@ -86,7 +87,8 @@ def main() -> None:
     headers = HEADERS + "".join(
         f"\n{path}\n  Content-Security-Policy: {policy}\n"
         for paths, policy in (
-            (("/", "/index.html", "/podlegacy", "/podlegacy/*", "/cadeaux", "/cadeaux/*"), STUDIO_CSP),
+            (("/", "/index.html", "/podlegacy", "/podlegacy/*"), STUDIO_CSP),
+            (("/cadeaux", "/cadeaux/*"), GIFT_CSP),
             (("/securite", "/securite/*"), SECURITY_CSP),
             (("/routestop", "/routestop/*"), ROUTESTOP_CSP),
         )

@@ -16,6 +16,7 @@
   let pending = false;
   let available = false;
   let selectedGift = null;
+  const preview = window.StudioGiftPreview.mount({ client, form, productUrl, onChange: updateControls });
 
   function showFeedback(message = "", level = "") {
     feedback.textContent = message;
@@ -24,8 +25,9 @@
   }
 
   function updateControls() {
-    submit.disabled = !access || !available || pending;
+    submit.disabled = !access || !available || pending || preview.busy;
     recipient.disabled = pending;
+    for (const field of form.querySelectorAll("input")) field.disabled = pending;
     for (const button of list.querySelectorAll("button")) button.disabled = pending;
   }
 
@@ -129,7 +131,7 @@
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!access || !available || pending) return;
+    if (!access || !available || pending || preview.busy) return;
     const title = form.elements.title.value.trim();
     const url = productUrl(form.elements.url.value.trim());
     if (!title || !url) {
@@ -137,6 +139,21 @@
       (title ? form.elements.url : form.elements.title).focus();
       return;
     }
+    const priceEntry = form.elements.price.value.trim();
+    const price = priceEntry ? window.StudioGiftPreview.amount(priceEntry) : null;
+    if (priceEntry && price === null) {
+      showFeedback("Indique un montant en euros, par exemple 8,49.", "warning");
+      form.elements.price.focus();
+      return;
+    }
+    const imageEntry = form.elements.image.value.trim();
+    const image = productUrl(imageEntry);
+    if (imageEntry && (!image || image.port)) {
+      showFeedback("Indique un lien de photo qui commence par https://.", "warning");
+      form.elements.image.focus();
+      return;
+    }
+    const checkedAt = price === null ? null : preview.checkedAt(url.href, price);
     const gift = {
       person: recipient.value,
       title,
@@ -144,15 +161,21 @@
       category: form.elements.category.value.trim() || "Autres idées",
       description: form.elements.description.value.trim(),
       merchant: url.hostname.replace(/^www\./, ""),
-      priceStatus: "unverified",
+      priceStatus: checkedAt ? "verified" : "unverified",
       currency: "EUR",
+      ...(price === null ? {} : { price, priceType: "fixed" }),
+      ...(image ? { image: image.href } : {}),
+      ...(checkedAt ? { checkedAt, lastAttemptAt: checkedAt } : {}),
     };
     const saved = await save(
       () => client.from("studio_gifts").insert({ gift }).select("id").single(),
       "Cadeau ajouté à la liste publique.",
       "L’ajout n’a pas pu être confirmé. Vérifie la liste avant de réessayer.",
     );
-    if (saved) form.reset();
+    if (saved) {
+      form.reset();
+      preview.reset();
+    }
   });
 
   dialog.addEventListener("close", async () => {
@@ -188,6 +211,7 @@
         dialog.close("cancel");
       }
       form.reset();
+      preview.reset();
       list.replaceChildren();
       updateControls();
       if (access) loadList();

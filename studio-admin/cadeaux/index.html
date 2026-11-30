@@ -6,14 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#ffffff">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ubvvtmrnczqgoiavijfp.supabase.co; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ubvvtmrnczqgoiavijfp.supabase.co; img-src 'self' https:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Liste cadeaux · CachiAppsStudio</title>
   <link rel="icon" type="image/png" href="../assets/cachi-appsstudio-logo-928a21d052bb.png">
-  <link rel="stylesheet" href="../style.css?v=20261130-gifts">
+  <link rel="stylesheet" href="../style.css?v=20261130-gift-preview">
   <script defer src="/admin/config.js"></script>
   <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
   <script defer src="../session.js?v=20261130-gifts"></script>
-  <script defer src="./workspace.js?v=20261130-gifts"></script>
+  <script defer src="./preview.js?v=20261130-gift-preview"></script>
+  <script defer src="./workspace.js?v=20261130-gift-preview"></script>
 </head>
 <body class="gift-workspace">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -71,11 +72,21 @@
           <div class="form-panel gift-form-panel">
             <h2>Ajouter un cadeau</h2>
             <form class="form" method="post" data-gift-form>
+              <label>Lien du produit
+                <input type="url" name="url" inputmode="url" required maxlength="2000" placeholder="https://" aria-describedby="gift-import-status">
+              </label>
+              <div class="gift-import">
+                <p class="helper" id="gift-import-status" role="status">Colle un lien marchand pour remplir la fiche.</p>
+                <button class="quiet-button" type="button" data-lookup hidden>Réessayer</button>
+              </div>
               <label>Nom du cadeau<input name="title" required maxlength="150"></label>
-              <label>Lien du produit<input type="url" name="url" inputmode="url" required maxlength="2000" placeholder="https://"></label>
+              <label>Prix en euros (facultatif)<input name="price" inputmode="decimal" maxlength="12" placeholder="Ex. 8,49"></label>
+              <label>Lien de la photo (facultatif)<input type="url" name="image" inputmode="url" maxlength="2000" placeholder="https://" aria-describedby="gift-image-status"></label>
+              <img class="gift-photo-preview" data-image-preview alt="Aperçu de la photo du cadeau" referrerpolicy="no-referrer" hidden>
+              <p class="helper" id="gift-image-status" role="status" hidden></p>
               <label>Catégorie (facultatif)<input name="category" maxlength="60" placeholder="Ex. Cartes cadeaux"></label>
               <label>Variante ou détail (facultatif)<input name="description" maxlength="300" placeholder="Ex. Taille M, couleur noire"></label>
-              <button class="button" type="submit" disabled>Ajouter à la liste</button>
+              <button class="button" type="submit" disabled>Valider l’ajout</button>
             </form>
           </div>
         </div>

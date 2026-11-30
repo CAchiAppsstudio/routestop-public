@@ -471,3 +471,15 @@ button:disabled { opacity: .57; cursor: default; }
 .gift-dialog::backdrop { background: rgb(0 0 0 / .36); }
 .gift-dialog p { margin-top: .65rem; overflow-wrap: anywhere; }
 .gift-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.2rem; }
+
+.gift-import { display: flex; align-items: center; justify-content: space-between; gap: .4rem .75rem; }
+.gift-import .quiet-button { flex: none; }
+.gift-photo-preview {
+  width: min(100%, 12rem);
+  height: 8rem;
+  object-fit: contain;
+  padding: .4rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: white;
+}

@@ -1,0 +1,229 @@
+import { parse } from "npm:node-html-parser@7.0.1";
+
+const amazonHosts = new Set(["amazon.fr", "www.amazon.fr", "m.amazon.fr"]);
+const amazonShortLinks = new Set(["amzn.eu", "www.amzn.eu", "amzn.to"]);
+const shops = new Set([
+  ...amazonHosts, ...amazonShortLinks,
+  "apple.com", "www.apple.com",
+  "atelier-amaya.com", "www.atelier-amaya.com",
+  "cartecadeau.galerieslafayette.com", "galerieslafayette.com", "www.galerieslafayette.com",
+  "leroymerlin.fr", "www.leroymerlin.fr",
+  "maison123.com", "www.maison123.com",
+  "nocibe.fr", "www.nocibe.fr",
+  "zalando.fr", "www.zalando.fr",
+  "zwilling.com", "www.zwilling.com",
+]);
+const redirects = new Set([301, 302, 303, 307, 308]);
+const maxBytes = 5 * 1024 * 1024;
+const dateInParis = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short" });
+
+function httpsUrl(value, base) {
+  if (typeof value !== "string" || !value.trim() || value.length > 2000) return null;
+  try {
+    const url = new URL(value, base);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port) return url;
+  } catch {}
+  return null;
+}
+
+function asinFrom(url) {
+  return url.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([a-z0-9]{10})(?:\/|$)/i)?.[1].toUpperCase();
+}
+
+function merchantUrl(input) {
+  const url = httpsUrl(input);
+  if (!url || !shops.has(url.hostname)) return null;
+  url.hash = "";
+  if (!amazonHosts.has(url.hostname)) return url;
+  const asin = asinFrom(url);
+  if (!asin) return null;
+  const direct = new URL("https://www.amazon.fr/dp/" + asin);
+  for (const name of ["th", "psc", "smid", "m", "seller"]) {
+    const value = url.searchParams.get(name);
+    if (value) direct.searchParams.set(name, value);
+  }
+  return direct;
+}
+
+function euAmount(input, requireEuro = false) {
+  if (typeof input !== "number" && typeof input !== "string") return null;
+  const text = String(input).trim().replace(/[\u00a0\u202f]/g, " ");
+  const unit = text.match(/^(?:(€|EUR) *)?([\d ,.]+?)(?: *(€|EUR))?$/i);
+  if (!unit || (requireEuro && !unit[1] && !unit[3])) return null;
+  const amount = unit[2];
+  let value;
+  if (/^\d{1,7}(?:[.,]\d{1,2})?$/.test(amount)) {
+    value = Number(amount.replace(",", "."));
+  } else if (/^\d{1,3}(?:[ .]\d{3})+,\d{1,2}$/.test(amount)) {
+    value = Number(amount.replace(/[ .]/g, "").replace(",", "."));
+  } else {
+    return null;
+  }
+  return value >= 0 && value <= 9999999 ? value : null;
+}
+
+function textField(value) {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 150) : "";
+}
+
+function metadata(document, key) {
+  return document.querySelector('meta[property="' + key + '"], meta[name="' + key + '"]')
+    ?.getAttribute("content");
+}
+
+function imageUrl(value, base) {
+  const candidates = Array.isArray(value) ? value : [value];
+  for (const candidate of candidates) {
+    const src = candidate?.contentUrl ?? candidate?.url ?? candidate;
+    const image = httpsUrl(src, base);
+    if (image) return image.href;
+  }
+  return "";
+}
+
+function productsFrom(value) {
+  if (Array.isArray(value)) return value.flatMap(productsFrom);
+  if (!value || typeof value !== "object") return [];
+  if ([value["@type"]].flat().some(type => type === "Product" || type === "https://schema.org/Product")) {
+    return [value];
+  }
+  return [value["@graph"], value.mainEntity].flatMap(productsFrom);
+}
+
+function productFrom(document, url) {
+  const candidates = document.querySelectorAll('script[type="application/ld+json"]').flatMap(script => {
+    try { return productsFrom(JSON.parse(script.rawText)); }
+    catch { return []; }
+  });
+  const isCurrentPage = candidate => {
+    const productPage = httpsUrl(candidate.url ?? candidate["@id"], url);
+    return productPage && productPage.origin === url.origin && productPage.pathname === url.pathname;
+  };
+  const matches = candidates.filter(isCurrentPage);
+  if (matches.length === 1) return matches[0];
+  if (candidates.length === 1 && !candidates[0].url) return candidates[0];
+  return null;
+}
+
+function offerPrice(offers) {
+  const prices = new Set();
+  for (const offer of [offers].flat()) {
+    if (offer?.priceCurrency !== "EUR" ||
+        /OutOfStock|SoldOut|Discontinued|PreOrder/i.test(String(offer.availability))) continue;
+    const amount = euAmount(offer.price);
+    if (amount !== null) prices.add(amount);
+  }
+  return prices.size === 1 ? [...prices][0] : null;
+}
+
+function amazonProduct(document, url) {
+  const asin = asinFrom(url);
+  const selected = document.querySelector("#ASIN")?.getAttribute("value");
+  if (selected && selected.toUpperCase() !== asin) return null;
+  const title = textField(document.querySelector("#productTitle")?.textContent);
+  if (!title) return null;
+  const picture = document.querySelector("#landingImage, #imgBlkFront");
+  const image = imageUrl([picture?.getAttribute("data-old-hires"), picture?.getAttribute("src")], url);
+
+  const seller = url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller");
+  const sellerPage = document.querySelector("#sellerProfileTriggerId")?.getAttribute("href");
+  const displayedSeller = httpsUrl(sellerPage, url)?.searchParams.get("seller");
+  let price = null;
+  if (!seller || seller === displayedSeller) {
+    const selectors = [
+      "#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen",
+      "#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen",
+      "#corePrice_feature_div .priceToPay .a-offscreen",
+      "#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen",
+      "#apex_offerDisplay_desktop .priceToPay .a-offscreen",
+      "#priceblock_ourprice",
+    ];
+    for (const selector of selectors) {
+      price = document.querySelectorAll(selector)
+        .map(node => euAmount(node.textContent, true)).find(amount => amount !== null) ?? null;
+      if (price !== null) break;
+    }
+  }
+  return { title, image, price };
+}
+
+export function extractProduct(html, url) {
+  const document = parse(html);
+  if (amazonHosts.has(url.hostname)) return amazonProduct(document, url);
+  const product = productFrom(document, url);
+  const title = textField(product?.name || metadata(document, "og:title"));
+  const image = imageUrl([
+    ...(Array.isArray(product?.image) ? product.image : [product?.image]),
+    metadata(document, "og:image:secure_url"),
+    metadata(document, "og:image"),
+  ], url);
+  const currency = metadata(document, "product:price:currency");
+  const price = product?.offers
+    ? offerPrice(product.offers)
+    : currency === "EUR" ? euAmount(metadata(document, "product:price:amount")) : null;
+  return title || image || price !== null ? { title, image, price } : null;
+}
+
+async function readPage(response) {
+  if (!response.ok || !response.headers.get("content-type")?.includes("text/html") ||
+      Number(response.headers.get("content-length")) > maxBytes || !response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) return null;
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    return parts.join("") + decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+export async function giftPreview(input, fetchPage = fetch) {
+  let url = merchantUrl(input);
+  if (!url) return { status: "unsupported" };
+  const preferredSeller = amazonHosts.has(url.hostname)
+    ? url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller")
+    : null;
+  const preferredAsin = asinFrom(url);
+  const signal = AbortSignal.timeout(10000);
+  for (let count = 0; count < 5; count++) {
+    const response = await fetchPage(url, {
+      method: "GET", redirect: "manual", signal,
+      headers: {
+        Accept: "text/html",
+        "Accept-Language": "fr-FR,fr;q=0.9",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+      },
+    });
+    if (redirects.has(response.status)) {
+      await response.body?.cancel();
+      const redirect = httpsUrl(response.headers.get("location"), url);
+      url = redirect && merchantUrl(redirect.href);
+      if (!url || (preferredAsin && (!amazonHosts.has(url.hostname) || asinFrom(url) !== preferredAsin))) {
+        return { status: "unavailable" };
+      }
+      if (preferredSeller) url.searchParams.set("smid", preferredSeller);
+      continue;
+    }
+    const html = await readPage(response);
+    if (!html) {
+      if (!response.body?.locked) await response.body?.cancel().catch(() => {});
+      return { status: "unavailable" };
+    }
+    const product = extractProduct(html, url);
+    if (!product) return { status: "unavailable" };
+    return {
+      status: "ready",
+      ...product,
+      checkedAt: product.price === null ? null : dateInParis.format(new Date()),
+    };
+  }
+  return { status: "unavailable" };
+}
