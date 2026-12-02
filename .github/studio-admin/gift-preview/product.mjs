@@ -148,10 +148,13 @@ function offerPrice(offers) {
   return prices.size === 1 ? [...prices][0] : null;
 }
 
-function amazonProduct(document, url) {
-  const asin = asinFrom(url);
+function amazonVariantMismatch(document, url) {
   const selected = document.querySelector("#ASIN")?.getAttribute("value");
-  if (selected && selected.toUpperCase() !== asin) return null;
+  return Boolean(selected && selected.toUpperCase() !== asinFrom(url));
+}
+
+function amazonProduct(document, url) {
+  if (amazonVariantMismatch(document, url)) return null;
   const title = shortTitle(document.querySelector("#productTitle")?.textContent);
   if (!title) return null;
   const picture = document.querySelector("#landingImage, #imgBlkFront");
@@ -180,7 +183,10 @@ function amazonProduct(document, url) {
 }
 
 export function extractProduct(html, url) {
-  const document = parse(html);
+  return extractDocumentProduct(parse(html), url);
+}
+
+function extractDocumentProduct(document, url) {
   if (amazonHosts.has(url.hostname)) return amazonProduct(document, url);
   const product = productFrom(document, url);
   const title = shortTitle(product?.name || metadata(document, "og:title"));
@@ -225,6 +231,7 @@ export async function giftPreview(input, fetchPage = fetch) {
     : null;
   const preferredAsin = asinFrom(url);
   const signal = AbortSignal.timeout(10000);
+  let retriedVariant = false;
   for (let count = 0; count < 5; count++) {
     const response = await fetchPage(url, {
       method: "GET", redirect: "manual", signal,
@@ -242,6 +249,7 @@ export async function giftPreview(input, fetchPage = fetch) {
         return { status: "unavailable" };
       }
       if (preferredSeller) url.searchParams.set("smid", preferredSeller);
+      if (retriedVariant) url.searchParams.set("psc", "1");
       continue;
     }
     const html = await readPage(response);
@@ -249,7 +257,15 @@ export async function giftPreview(input, fetchPage = fetch) {
       if (!response.body?.locked) await response.body?.cancel().catch(() => {});
       return { status: "unavailable" };
     }
-    const product = extractProduct(html, url);
+    const document = parse(html);
+    if (amazonHosts.has(url.hostname) && !retriedVariant &&
+        !url.searchParams.has("psc") && amazonVariantMismatch(document, url)) {
+      // Amazon may render the parent product until the specific variant is selected.
+      retriedVariant = true;
+      url.searchParams.set("psc", "1");
+      continue;
+    }
+    const product = extractDocumentProduct(document, url);
     if (!product) return { status: "unavailable" };
     return {
       status: "ready",

@@ -73,6 +73,29 @@ Deno.test("Fetch uses a clean Amazon product link and preserves the selected sel
   assert.match(result.checkedAt, /^\d{4}-\d{2}-\d{2}$/);
 });
 
+Deno.test("An Amazon parent page triggers one retry for the exact variant", async () => {
+  const url = "https://www.amazon.fr/dp/B0FPF54XKL";
+  const variant = html.replaceAll("B0HB4PS5CX", "B0FPF54XKL")
+    .replace(" 60 autocollants NFC &amp; étiquettes ", "Gonfleur SFGSUP rectangulaire")
+    .replace("8,49", "19,99");
+  const parent = variant.replace('value="B0FPF54XKL"', 'value="B0HF393VXD"');
+  for (const resolves of [true, false]) {
+    const requested = [];
+    const result = await giftPreview(url + "?ref=shared", async page => {
+      requested.push(page.href);
+      const content = resolves && page.searchParams.has("psc") ? variant : parent;
+      return new Response(content, { headers: { "Content-Type": "text/html" } });
+    });
+    assert.deepEqual(requested, [url, url + "?psc=1"]);
+    assert.equal(result.status, resolves ? "ready" : "unavailable");
+    if (resolves) {
+      assert.equal(result.title, "Gonfleur SFGSUP rectangulaire");
+      assert.equal(result.price, 19.99);
+      assert.equal(result.image, photo);
+    }
+  }
+});
+
 Deno.test("Unsupported destinations and unsafe redirects are never fetched", async () => {
   const notCalled = () => assert.fail("Unexpected merchant request");
   assert.equal((await giftPreview("https://example.com/gift", notCalled)).status, "unsupported");
