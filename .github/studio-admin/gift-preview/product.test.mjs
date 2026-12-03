@@ -108,3 +108,32 @@ Deno.test("Unsupported destinations and unsafe redirects are never fetched", asy
   assert.equal(result.status, "unavailable");
   assert.equal(calls, 1);
 });
+
+Deno.test("HappyBulle imports a shared product URL and keeps the selected item", async () => {
+  const clean = "https://www.happybulle.com/bijoux-graves/medaille-nacre-47904.html";
+  const shared = clean + "?utm_source=happybulle.com&utm_medium=share&utm_id=47904";
+  const page = `<script type="application/ld+json">${JSON.stringify({
+    "@type": "Product",
+    name: "Médaille en nacre",
+    image: ["https://www.happybulle.com/medaille.jpg"],
+    offers: { price: 47, priceCurrency: "EUR", url: clean },
+  })}</script>`;
+  const result = await giftPreview(shared, async (url, options) => {
+    assert.equal(url.href, clean);
+    assert.equal(options.redirect, "manual");
+    return new Response(page, { headers: { "Content-Type": "text/html" } });
+  });
+  assert.equal(result.status, "ready");
+  assert.equal(result.title, "Médaille en nacre");
+  assert.equal(result.price, 47);
+  assert.equal(result.image, "https://www.happybulle.com/medaille.jpg");
+
+  let calls = 0;
+  const wrongItem = await giftPreview(shared, async () => {
+    calls++;
+    return new Response(null, { status: 302, headers: { Location: clean.replace("47904", "47905") } });
+  });
+  assert.equal(wrongItem.status, "unavailable");
+  assert.equal(calls, 1);
+  assert.equal((await giftPreview("https://www.happybulle.com/", () => assert.fail())).status, "unsupported");
+});

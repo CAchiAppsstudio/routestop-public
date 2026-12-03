@@ -2,8 +2,9 @@ import { parse } from "npm:node-html-parser@7.0.1";
 
 const amazonHosts = new Set(["amazon.fr", "www.amazon.fr", "m.amazon.fr"]);
 const amazonShortLinks = new Set(["amzn.eu", "www.amzn.eu", "amzn.to"]);
+const happyBulleHosts = new Set(["happybulle.com", "www.happybulle.com"]);
 const shops = new Set([
-  ...amazonHosts, ...amazonShortLinks,
+  ...amazonHosts, ...amazonShortLinks, ...happyBulleHosts,
   "apple.com", "www.apple.com",
   "atelier-amaya.com", "www.atelier-amaya.com",
   "cartecadeau.galerieslafayette.com", "galerieslafayette.com", "www.galerieslafayette.com",
@@ -30,10 +31,21 @@ function asinFrom(url) {
   return url.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([a-z0-9]{10})(?:\/|$)/i)?.[1].toUpperCase();
 }
 
+function happyBulleProductId(url) {
+  return url.pathname.match(/^\/(?:[a-z0-9-]+\/){1,2}[a-z0-9-]+-(\d+)\.html$/i)?.[1];
+}
+
 function merchantUrl(input) {
   const url = httpsUrl(input);
   if (!url || !shops.has(url.hostname)) return null;
   url.hash = "";
+  if (happyBulleHosts.has(url.hostname)) {
+    if (!happyBulleProductId(url)) return null;
+    for (const name of [...url.searchParams.keys()]) {
+      if (name.toLowerCase().startsWith("utm_")) url.searchParams.delete(name);
+    }
+    return url;
+  }
   if (!amazonHosts.has(url.hostname)) return url;
   const asin = asinFrom(url);
   if (!asin) return null;
@@ -189,7 +201,11 @@ export function extractProduct(html, url) {
 function extractDocumentProduct(document, url) {
   if (amazonHosts.has(url.hostname)) return amazonProduct(document, url);
   const product = productFrom(document, url);
-  const title = shortTitle(product?.name || metadata(document, "og:title"));
+  const rawTitle = product?.name || metadata(document, "og:title");
+  // Keep the material and dimensions of long HappyBulle product names.
+  const title = shortTitle(happyBulleHosts.has(url.hostname) && typeof rawTitle === "string"
+    ? rawTitle.replace(/\s+(?:personnalisé(?:e)?|gravé(?:e)?)(?=\s|$)/gi, "")
+    : rawTitle);
   const image = imageUrl([
     ...(Array.isArray(product?.image) ? product.image : [product?.image]),
     metadata(document, "og:image:secure_url"),
@@ -230,6 +246,7 @@ export async function giftPreview(input, fetchPage = fetch) {
     ? url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller")
     : null;
   const preferredAsin = asinFrom(url);
+  const preferredHappyBulleId = happyBulleHosts.has(url.hostname) ? happyBulleProductId(url) : null;
   const signal = AbortSignal.timeout(10000);
   let retriedVariant = false;
   for (let count = 0; count < 5; count++) {
@@ -246,6 +263,9 @@ export async function giftPreview(input, fetchPage = fetch) {
       const redirect = httpsUrl(response.headers.get("location"), url);
       url = redirect && merchantUrl(redirect.href);
       if (!url || (preferredAsin && (!amazonHosts.has(url.hostname) || asinFrom(url) !== preferredAsin))) {
+        return { status: "unavailable" };
+      }
+      if (preferredHappyBulleId && (!happyBulleHosts.has(url.hostname) || happyBulleProductId(url) !== preferredHappyBulleId)) {
         return { status: "unavailable" };
       }
       if (preferredSeller) url.searchParams.set("smid", preferredSeller);
