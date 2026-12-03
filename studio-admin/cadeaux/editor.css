@@ -35,3 +35,39 @@
   opacity: .44;
   cursor: default;
 }
+.gift-record-actions .gift-grip {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  font: 1.4rem/1 system-ui, sans-serif;
+}
+.gift-workspace .record-list > li {
+  position: relative;
+}
+.gift-workspace .record-list > li[data-grabbed] {
+  background: color-mix(in srgb, #9a252e 8%, transparent);
+}
+.gift-workspace .record-list > li[data-grabbed] .gift-grip {
+  cursor: grabbing;
+}
+.gift-workspace .record-list > li[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #9a252e;
+  pointer-events: none;
+}
+.gift-workspace .record-list > li[data-drop="before"]::after { top: -2px; }
+.gift-workspace .record-list > li[data-drop="after"]::after { bottom: -2px; }
+.gift-order-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

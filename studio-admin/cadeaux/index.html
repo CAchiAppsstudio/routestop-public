@@ -14,8 +14,9 @@
   <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
   <script defer src="../session.js?v=20261130-gifts"></script>
   <script defer src="./preview.js?v=20261130-gift-preview"></script>
-  <link rel="stylesheet" href="./editor.css?v=20261203-gift-order">
-  <script defer src="./workspace.js?v=20261203-gift-order"></script>
+  <link rel="stylesheet" href="./editor.css?v=20261203-gift-drag">
+  <script defer src="./reorder.js?v=20261203-gift-drag"></script>
+  <script defer src="./workspace.js?v=20261203-gift-drag"></script>
 </head>
 <body class="gift-workspace">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -66,7 +67,8 @@
         <div class="work-grid">
           <div class="panel">
             <h2>Sur la liste</h2>
-            <p class="helper">Coche les cadeaux prioritaires. Monter et Descendre changent l’ordre de la sélection publique, indépendamment de la priorité.</p>
+            <p class="helper" id="gift-reorder-help">Glisse les cadeaux par leur poignée pour changer l’ordre de la liste publique. Au clavier : Entrée, flèches, puis Entrée. Échap annule.</p>
+            <p class="gift-order-announcement" role="status" data-order-announcement></p>
             <p class="helper" data-list-status role="status"></p>
             <button class="quiet-button" type="button" data-retry hidden>Réessayer</button>
             <ul class="record-list" data-gift-list></ul>

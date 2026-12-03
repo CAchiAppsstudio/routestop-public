@@ -17,6 +17,24 @@
   let available = false;
   let selectedGift = null;
   let focusAfterSave = null;
+  let visibleRows = [];
+  const reorder = window.StudioGiftReorder.mount({
+    list,
+    announcement: $("[data-order-announcement]"),
+    enabled: () => Boolean(access && available && !pending),
+    async move(id, index) {
+      if (!access || !available || pending) return;
+      focusAfterSave = { id, action: "reorder" };
+      return save(
+        () => client.rpc("reorder_studio_gift", {
+          gift_id: id, recipient_name: recipient.value,
+          expected_order: visibleRows.map(row => row.id), target_position: index + 1,
+        }),
+        "Ordre de la sélection enregistré.",
+        "Le déplacement n’a pas pu être enregistré. La liste a été rechargée.",
+      );
+    },
+  });
   const categories = new Set([...form.elements.category.options].map(option => option.value).filter(Boolean));
   const preview = window.StudioGiftPreview.mount({ client, form, productUrl, onChange: updateControls });
 
@@ -43,7 +61,7 @@
     return null;
   }
 
-  function renderGift({ id, gift }, index, rows) {
+  function renderGift({ id, gift }, _index, rows) {
     const person = gift.person;
     const item = document.createElement("li");
     item.dataset.giftId = id;
@@ -88,29 +106,16 @@
     });
     priority.append(checkbox, document.createTextNode("Prioritaire"));
 
-    function moveControl(direction, label) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "quiet-button";
-      button.textContent = label;
-      button.dataset.action = direction < 0 ? "up" : "down";
-      const other = rows[index + direction];
-      button.dataset.boundary = String(!other);
-      button.disabled = !other;
-      button.setAttribute("aria-label", label + " : " + gift.title);
-      button.addEventListener("click", async () => {
-        if (!other || !access || !available || pending || recipient.value !== person) return;
-        focusAfterSave = { id, action: button.dataset.action };
-        await save(
-          () => client.rpc("move_studio_gift", {
-            gift_id: id, recipient_name: person, expected_neighbor_id: other.id, direction,
-          }),
-          "Ordre de la sélection enregistré.",
-          "Le déplacement n’a pas pu être enregistré. La liste a été rechargée.",
-        );
-      });
-      return button;
-    }
+    const grip = document.createElement("button");
+    grip.type = "button";
+    grip.className = "quiet-button gift-grip";
+    grip.dataset.action = "reorder";
+    grip.dataset.boundary = String(rows.length < 2);
+    grip.title = "Glisser pour déplacer";
+    grip.setAttribute("aria-label", "Déplacer : " + gift.title);
+    grip.setAttribute("aria-describedby", "gift-reorder-help");
+    grip.textContent = "⠿";
+
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "quiet-button";
@@ -122,7 +127,7 @@
       dialog.returnValue = "cancel";
       dialog.showModal();
     });
-    actions.append(priority, moveControl(-1, "Monter"), moveControl(1, "Descendre"), remove);
+    actions.append(grip, priority, remove);
     item.append(detail, actions);
     return item;
   }
@@ -132,6 +137,8 @@
     const request = ++revision;
     available = false;
     retry.hidden = true;
+    reorder.cancel();
+    visibleRows = [];
     list.replaceChildren();
     listStatus.textContent = "Chargement des cadeaux…";
     updateControls();
@@ -152,6 +159,7 @@
         rows.push(...data);
         if (data.length < pageSize) break;
       }
+      visibleRows = rows;
       list.replaceChildren(...rows.map(renderGift));
       listStatus.textContent = rows.length ? "" : "Aucun cadeau sur cette liste.";
       available = true;
@@ -279,6 +287,8 @@
       available = false;
       pending = false;
       focusAfterSave = null;
+      reorder.cancel();
+      visibleRows = [];
       showFeedback();
       if (dialog.open) {
         selectedGift = null;
