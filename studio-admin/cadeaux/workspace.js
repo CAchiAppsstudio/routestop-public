@@ -18,12 +18,16 @@
   let selectedGift = null;
   let focusAfterSave = null;
   let visibleRows = [];
+  const isPriority = ({ gift }) => gift.priority === true;
   const reorder = window.StudioGiftReorder.mount({
     list,
     announcement: $("[data-order-announcement]"),
     enabled: () => Boolean(access && available && !pending),
-    async move(id, index) {
+    async move(id, targetId) {
       if (!access || !available || pending) return;
+      const index = visibleRows.findIndex(row => row.id === targetId);
+      const source = visibleRows.find(row => row.id === id);
+      if (index < 0 || !source || isPriority(source) !== isPriority(visibleRows[index])) return;
       focusAfterSave = { id, action: "reorder" };
       return save(
         () => client.rpc("reorder_studio_gift", {
@@ -61,10 +65,11 @@
     return null;
   }
 
-  function renderGift({ id, gift }, _index, rows) {
+  function renderGift({ id, gift }, groupSize) {
     const person = gift.person;
     const item = document.createElement("li");
     item.dataset.giftId = id;
+    item.dataset.priorityGroup = String(gift.priority === true);
     const detail = document.createElement("div");
     detail.className = "gift-record-detail";
     const heading = document.createElement("h3");
@@ -110,7 +115,7 @@
     grip.type = "button";
     grip.className = "quiet-button gift-grip";
     grip.dataset.action = "reorder";
-    grip.dataset.boundary = String(rows.length < 2);
+    grip.dataset.boundary = String(groupSize < 2);
     grip.title = "Glisser pour déplacer";
     grip.setAttribute("aria-label", "Déplacer : " + gift.title);
     grip.setAttribute("aria-describedby", "gift-reorder-help");
@@ -160,7 +165,12 @@
         if (data.length < pageSize) break;
       }
       visibleRows = rows;
-      list.replaceChildren(...rows.map(renderGift));
+      const priorityRows = rows.filter(isPriority);
+      const standardRows = rows.filter(row => !isPriority(row));
+      list.replaceChildren(
+        ...priorityRows.map(row => renderGift(row, priorityRows.length)),
+        ...standardRows.map(row => renderGift(row, standardRows.length)),
+      );
       listStatus.textContent = rows.length ? "" : "Aucun cadeau sur cette liste.";
       available = true;
     } catch {

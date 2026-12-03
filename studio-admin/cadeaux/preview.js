@@ -11,8 +11,10 @@
     const retry = form.querySelector("[data-lookup]");
     const image = form.querySelector("[data-image-preview]");
     const imageStatus = form.querySelector("#gift-image-status");
-    const importedFields = ["title", "price", "image"];
-    const initialMessage = "Colle un lien marchand pour remplir la fiche.";
+    const importedFields = ["title", "price", "image", "category", "description"];
+    const requiredFields = ["title", "category", "description"];
+    const categories = new Set([...fields.category.options].map(option => option.value).filter(Boolean));
+    const initialMessage = "Colle un lien marchand : je propose la catégorie et le détail avec le reste de la fiche.";
     let timer;
     let controller;
     let currentUrl = "";
@@ -78,6 +80,8 @@
           title: data.title || "",
           price: price === null ? "" : String(price).replace(".", ","),
           image: data.image || "",
+          category: categories.has(data.category) ? data.category : "",
+          description: typeof data.description === "string" ? data.description.slice(0, 300) : "",
         };
         for (const field of importedFields) {
           if (values[field] && (!fields[field].value || fields[field].value === imported[field])) {
@@ -88,9 +92,9 @@
         verified = price !== null && /^\d{4}-\d{2}-\d{2}$/.test(data.checkedAt)
           ? { url, price, date: data.checkedAt } : null;
         showImage();
-        status.textContent = importedFields.every(field => fields[field].value)
-          ? "Fiche préremplie. Vérifie les informations avant de valider."
-          : "Fiche partielle. Tu peux compléter les informations manquantes.";
+        status.textContent = requiredFields.every(field => fields[field].value.trim())
+          ? "Fiche préremplie. Tu peux corriger les informations avant de valider."
+          : "Le marchand ne donne pas assez d’informations pour préremplir toute la fiche.";
       } catch {
         if (request !== controller) return;
         status.textContent = "Impossible de récupérer la fiche pour le moment. Tu peux la remplir à la main.";

@@ -194,6 +194,67 @@ function amazonProduct(document, url) {
   return { title, image, price };
 }
 
+function giftMetadata(document, url, title) {
+  const product = productFrom(document, url);
+  const originalTitle = textDetail(product?.name || document.querySelector("#productTitle")?.textContent || metadata(document, "og:title") || title);
+  const rawCategory = product?.category;
+  const categoryLabel = typeof rawCategory === "string" ? rawCategory : rawCategory?.name ?? "";
+  const composed = [originalTitle, categoryLabel, url.pathname].join(" ")
+    .normalize("NFD").replace(/\p{M}/gu, "").replace(/[-_/]+/g, " ").toLowerCase();
+  const host = url.hostname.replace(/^www\./, "");
+  let category = "";
+  if (/(?:carte|cheque|bon) cadeau|e carte cadeau|gift card/.test(composed) || host === "cartecadeau.galerieslafayette.com") category = "Cartes cadeaux";
+  else if (/\b(livre|edition reliee|roman|album|manga|rubik|jeu[x]?|puzzle|casse tete)\b/.test(composed)) category = "Livres & jeux";
+  else if (/\b(nfc|usb|chargeur|iphone|homepod|apple watch|airpods|macbook|magsafe|batterie|bluetooth|enceinte|audio|ecouteurs?|coque|casque)\b/.test(composed)
+      || host === "apple.com") category = "Tech";
+  else if (/\b(bijoux|bijou|pendentif|medaille|plaqu[eé] or|creoles|earcuff|sac|robe|pull|jean|vetement|parfum|cosmetique|beaute|chaussures?)\b/.test(composed)
+      || ["happybulle.com","atelier-amaya.com","nocibe.fr","maison123.com","zalando.fr"].includes(host)) category = "Mode & beauté";
+  else if (/\b(cuisine|maison|deco|lampe|gonfleur|pompe|pneus|gourde|sodastream|sous vide|outillage|jardin)\b/.test(composed)
+      || ["leroymerlin.fr","zwilling.com"].includes(host)) category = "Maison & quotidien";
+
+  const source = typeof product?.description === "string" ? product.description : "";
+  const facts = [];
+  if (happyBulleHosts.has(url.hostname)) {
+    const details = (originalTitle + "\n" + source).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    if (/nacre/.test(details) && /reversible/.test(details)) facts.push("Médaille réversible en nacre");
+    const gold = details.match(/plaque or\s*(\d{1,2})\s*(?:k|carats?)\b/);
+    if (gold) facts.push("plaqué or " + gold[1] + " carats");
+    const diameter = details.match(/diametre (?:de la )?medaille\s*:\s*(\d{1,3}(?:[.,]\d+)?)\s*mm/) ??
+      details.match(/(\d{1,3}(?:[.,]\d+)?)\s*mm\b/);
+    if (diameter) facts.push(diameter[1] + " mm");
+    if (facts.length) {
+      let description = facts.join(", ") + ".";
+      const other = [];
+      if (/(?:personnalisable|gravure).*verso|verso seulement/.test(details)) other.push("Gravure au verso");
+      if (/chaine[^.\n]{0,80}en option/.test(details)) other.push("chaîne en option");
+      if (other.length) description += " " + other.join(", ").replace(/^./, c => c.toUpperCase()) + ".";
+      return { category, description };
+    }
+  }
+
+  const bullets = amazonHosts.has(url.hostname) ? document.querySelectorAll("#feature-bullets .a-list-item")
+    .map(node => textDetail(node.textContent))
+    .filter(line => line.length >= 12 && !/cliquez|garantie|service client|satisfaction|voir plus|meilleur prix/i.test(line)) : [];
+  const merchantDescription = textDetail(source || metadata(document, "og:description"));
+  const paragraphs = [...new Set([...(bullets.length ? bullets.slice(0, 2) : [merchantDescription]), originalTitle])]
+    .filter(line => line.length > 9);
+  let description = paragraphs[0] ?? "";
+  if (bullets.length > 1 && description.length + bullets[1].length < 245) {
+    description = description.replace(/[. ]+$/, "") + ". " + bullets[1];
+  }
+  if (description.length > 260) {
+    const sentences = description.split(/(?<=[.!?])\s+/).filter(line => line.length >= 15 && line.length <= 260);
+    description = sentences[0] ?? description.slice(0, 260).replace(/\s+\S*$/, "").replace(/[:;,–— -]+$/, "");
+  }
+  return { category, description };
+}
+
+function textDetail(value) {
+  return typeof value === "string"
+    ? parse(value.replace(/<\/(?:li|p|div)>|<br\s*\/?>/gi, " ")).textContent.replace(/\s+/g, " ").trim()
+    : "";
+}
+
 export function extractProduct(html, url) {
   return extractDocumentProduct(parse(html), url);
 }
@@ -290,6 +351,7 @@ export async function giftPreview(input, fetchPage = fetch) {
     return {
       status: "ready",
       ...product,
+      ...giftMetadata(document, url, product.title),
       checkedAt: product.price === null ? null : dateInParis.format(new Date()),
     };
   }

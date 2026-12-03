@@ -13,10 +13,10 @@
   <script defer src="/admin/config.js"></script>
   <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
   <script defer src="../session.js?v=20261130-gifts"></script>
-  <script defer src="./preview.js?v=20261130-gift-preview"></script>
-  <link rel="stylesheet" href="./editor.css?v=20261203-gift-drag">
-  <script defer src="./reorder.js?v=20261203-gift-drag"></script>
-  <script defer src="./workspace.js?v=20261203-gift-drag"></script>
+  <script defer src="./preview.js?v=20261203-gift-suggestions"></script>
+  <link rel="stylesheet" href="./editor.css?v=20261203-priority-first">
+  <script defer src="./reorder.js?v=20261203-priority-first"></script>
+  <script defer src="./workspace.js?v=20261203-priority-first"></script>
 </head>
 <body class="gift-workspace">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -67,7 +67,7 @@
         <div class="work-grid">
           <div class="panel">
             <h2>Sur la liste</h2>
-            <p class="helper" id="gift-reorder-help">Glisse les cadeaux par leur poignée pour changer l’ordre de la liste publique. Au clavier : Entrée, flèches, puis Entrée. Échap annule.</p>
+            <p class="helper" id="gift-reorder-help">Les cadeaux prioritaires restent en tête. Glisse les fiches par leur poignée pour réorganiser chaque groupe. Au clavier : Entrée, flèches, puis Entrée. Échap annule.</p>
             <p class="gift-order-announcement" role="status" data-order-announcement></p>
             <p class="helper" data-list-status role="status"></p>
             <button class="quiet-button" type="button" data-retry hidden>Réessayer</button>
@@ -80,7 +80,7 @@
                 <input type="url" name="url" inputmode="url" required maxlength="2000" placeholder="https://" aria-describedby="gift-import-status">
               </label>
               <div class="gift-import">
-                <p class="helper" id="gift-import-status" role="status">Colle un lien marchand pour remplir la fiche.</p>
+                <p class="helper" id="gift-import-status" role="status">Colle un lien marchand : je propose la catégorie et le détail avec le reste de la fiche.</p>
                 <button class="quiet-button" type="button" data-lookup hidden>Réessayer</button>
               </div>
               <label>Nom du cadeau<input name="title" required maxlength="150"></label>

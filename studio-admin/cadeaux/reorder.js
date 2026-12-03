@@ -38,8 +38,9 @@
 
     function start(grip, pointer, y) {
       if (!enabled() || grip.disabled || drag) return false;
-      const rows = [...list.children];
       const row = grip.closest("[data-gift-id]");
+      if (!row) return false;
+      const rows = [...list.children].filter(item => item.dataset.priorityGroup === row.dataset.priorityGroup);
       const from = rows.indexOf(row);
       if (from < 0 || rows.length < 2) return false;
       drag = { rows, row, grip, from, target: from, pointer, y, startY: y, moved: false };
@@ -62,7 +63,7 @@
       delete current.row.dataset.grabbed;
       if (shouldSave && current.moved && current.from !== current.target && enabled()) {
         announcement.textContent = "";
-        return move(current.row.dataset.giftId, current.target);
+        return move(current.row.dataset.giftId, current.rows[current.target].dataset.giftId);
       }
       if (announce && current.pointer === null) announcement.textContent = "Ordre inchangé.";
     }

@@ -125,6 +125,8 @@ Deno.test("HappyBulle imports a shared product URL and keeps the selected item",
   });
   assert.equal(result.status, "ready");
   assert.equal(result.title, "Médaille en nacre");
+  assert.equal(result.category, "Mode & beauté");
+  assert.ok(result.description.includes("nacre"));
   assert.equal(result.price, 47);
   assert.equal(result.image, "https://www.happybulle.com/medaille.jpg");
 
