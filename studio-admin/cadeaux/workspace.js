@@ -16,6 +16,8 @@
   let pending = false;
   let available = false;
   let selectedGift = null;
+  let focusAfterSave = null;
+  const categories = new Set([...form.elements.category.options].map(option => option.value).filter(Boolean));
   const preview = window.StudioGiftPreview.mount({ client, form, productUrl, onChange: updateControls });
 
   function showFeedback(message = "", level = "") {
@@ -27,8 +29,10 @@
   function updateControls() {
     submit.disabled = !access || !available || pending || preview.busy;
     recipient.disabled = pending;
-    for (const field of form.querySelectorAll("input")) field.disabled = pending;
-    for (const button of list.querySelectorAll("button")) button.disabled = pending;
+    for (const field of form.querySelectorAll("input, select, textarea")) field.disabled = pending;
+    for (const control of list.querySelectorAll("button, input")) {
+      control.disabled = pending || !available || control.dataset.boundary === "true";
+    }
   }
 
   function productUrl(value) {
@@ -39,9 +43,12 @@
     return null;
   }
 
-  function renderGift({ id, gift }) {
+  function renderGift({ id, gift }, index, rows) {
+    const person = gift.person;
     const item = document.createElement("li");
+    item.dataset.giftId = id;
     const detail = document.createElement("div");
+    detail.className = "gift-record-detail";
     const heading = document.createElement("h3");
     const view = document.createElement("a");
     const product = productUrl(gift.url);
@@ -54,6 +61,56 @@
     category.className = "helper";
     category.textContent = [gift.category, gift.merchant].filter(Boolean).join(" · ");
     detail.append(heading, category);
+    if (gift.description) {
+      const description = document.createElement("p");
+      description.className = "gift-record-description";
+      description.textContent = gift.description;
+      detail.append(description);
+    }
+    const actions = document.createElement("div");
+    actions.className = "gift-record-actions";
+    const priority = document.createElement("label");
+    priority.className = "gift-priority-control";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = gift.priority === true;
+    checkbox.dataset.action = "priority";
+    checkbox.setAttribute("aria-label", "Prioritaire : " + gift.title);
+    checkbox.addEventListener("change", async () => {
+      if (!access || !available || pending || recipient.value !== person) return;
+      const checked = checkbox.checked;
+      focusAfterSave = { id, action: "priority" };
+      await save(
+        () => client.rpc("set_studio_gift_priority", { gift_id: id, recipient_name: person, is_priority: checked }),
+        checked ? "Cadeau marqué prioritaire." : "Priorité retirée.",
+        "La priorité n’a pas pu être enregistrée.",
+      );
+    });
+    priority.append(checkbox, document.createTextNode("Prioritaire"));
+
+    function moveControl(direction, label) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quiet-button";
+      button.textContent = label;
+      button.dataset.action = direction < 0 ? "up" : "down";
+      const other = rows[index + direction];
+      button.dataset.boundary = String(!other);
+      button.disabled = !other;
+      button.setAttribute("aria-label", label + " : " + gift.title);
+      button.addEventListener("click", async () => {
+        if (!other || !access || !available || pending || recipient.value !== person) return;
+        focusAfterSave = { id, action: button.dataset.action };
+        await save(
+          () => client.rpc("move_studio_gift", {
+            gift_id: id, recipient_name: person, expected_neighbor_id: other.id, direction,
+          }),
+          "Ordre de la sélection enregistré.",
+          "Le déplacement n’a pas pu être enregistré. La liste a été rechargée.",
+        );
+      });
+      return button;
+    }
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "quiet-button";
@@ -65,7 +122,8 @@
       dialog.returnValue = "cancel";
       dialog.showModal();
     });
-    item.append(detail, remove);
+    actions.append(priority, moveControl(-1, "Monter"), moveControl(1, "Descendre"), remove);
+    item.append(detail, actions);
     return item;
   }
 
@@ -103,6 +161,13 @@
       retry.hidden = false;
     }
     updateControls();
+    if (focusAfterSave) {
+      const { id, action } = focusAfterSave;
+      focusAfterSave = null;
+      const row = [...list.children].find(item => item.dataset.giftId === id);
+      (row?.querySelector(`[data-action="${action}"]:not(:disabled)`) ??
+        row?.querySelector("[data-action]:not(:disabled)"))?.focus();
+    }
   }
 
   async function save(change, successMessage, failureMessage) {
@@ -139,6 +204,13 @@
       (title ? form.elements.url : form.elements.title).focus();
       return;
     }
+    const category = form.elements.category.value;
+    const description = form.elements.description.value.trim();
+    if (!categories.has(category) || !description || description.length > 300) {
+      showFeedback("Choisis une catégorie et renseigne un détail (300 caractères maximum).", "warning");
+      (categories.has(category) ? form.elements.description : form.elements.category).focus();
+      return;
+    }
     const priceEntry = form.elements.price.value.trim();
     const price = priceEntry ? window.StudioGiftPreview.amount(priceEntry) : null;
     if (priceEntry && price === null) {
@@ -158,8 +230,9 @@
       person: recipient.value,
       title,
       url: url.href,
-      category: form.elements.category.value.trim() || "Autres idées",
-      description: form.elements.description.value.trim(),
+      category,
+      description,
+      priority: form.elements.priority.checked,
       merchant: url.hostname.replace(/^www\./, ""),
       priceStatus: checkedAt ? "verified" : "unverified",
       currency: "EUR",
@@ -205,6 +278,7 @@
       revision++;
       available = false;
       pending = false;
+      focusAfterSave = null;
       showFeedback();
       if (dialog.open) {
         selectedGift = null;

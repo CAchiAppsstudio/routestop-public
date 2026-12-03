@@ -1,0 +1,37 @@
+.gift-record-detail {
+  flex: 1 1 100%;
+}
+.gift-record-description {
+  margin: .25rem 0 0;
+  line-height: 1.35;
+}
+.gift-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .65rem;
+}
+.gift-record-actions .quiet-button {
+  min-height: 2.45rem;
+  padding-inline: .55rem;
+}
+.gift-workspace label.gift-priority-control {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  min-height: 2.45rem;
+  cursor: pointer;
+}
+.gift-workspace label.gift-priority-control input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: #9a252e;
+}
+.gift-record-actions .quiet-button:disabled {
+  opacity: .44;
+  cursor: default;
+}
