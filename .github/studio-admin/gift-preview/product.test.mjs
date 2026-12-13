@@ -18,6 +18,7 @@ Deno.test("Amazon imports the exact variant's current price and main photo", () 
     title: "60 autocollants NFC", image: photo, price: 8.49,
   });
   assert.equal(extractProduct(html.replace('value="B0HB4PS5CX"', 'value="B09NNKRZ97"'), new URL(amazonUrl)), null);
+  assert.equal(extractProduct(html.replace('id="ASIN"', 'id="unknown"'), new URL(amazonUrl)), null);
   assert.equal(extractProduct(html, new URL(amazonUrl + "?smid=SPECIFIC")).price, null);
 });
 
@@ -61,7 +62,7 @@ Deno.test("Fetch uses a clean Amazon product link and preserves the selected sel
   const result = await giftPreview(
     "https://www.amazon.fr/p/dp/B0HB4PS5CX/ref=sr_1?tag=unneeded&smid=SPECIFIC&th=1",
     async (url, options) => {
-      assert.equal(url.href, amazonUrl + "?th=1&smid=SPECIFIC");
+      assert.equal(url.href, amazonUrl + "?th=1&smid=SPECIFIC&psc=1");
       assert.equal(options.redirect, "manual");
       return new Response(html.replace("<img id", '<a id="sellerProfileTriggerId" href="/seller?seller=SPECIFIC"></a><img id'), {
         headers: { "Content-Type": "text/html" },
@@ -73,7 +74,27 @@ Deno.test("Fetch uses a clean Amazon product link and preserves the selected sel
   assert.match(result.checkedAt, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-Deno.test("An Amazon parent page triggers one retry for the exact variant", async () => {
+Deno.test("An Amazon share link requests the selected variant immediately", async () => {
+  const url = "https://www.amazon.fr/dp/B0FPF54XKL";
+  const variant = html.replaceAll("B0HB4PS5CX", "B0FPF54XKL")
+    .replace(" 60 autocollants NFC &amp; étiquettes ", "Gonfleur SFGSUP rectangulaire")
+    .replace("8,49", "19,28");
+  const calls = [];
+  const result = await giftPreview(url + "?ref=cm_sw_r_cso_sms_apin_dp_XX&social_share=XX&newPreview=2", async page => {
+    calls.push(page.href);
+    const markup = page.searchParams.get("psc") === "1"
+      ? variant : variant.replace('value="B0FPF54XKL"', 'value="B0HF393VXD"');
+    return new Response(markup, { headers: { "Content-Type": "text/html" } });
+  });
+  assert.deepEqual(calls, [url + "?psc=1"]);
+  assert.equal(result.status, "ready");
+  assert.equal(result.url, url + "?psc=1");
+  assert.equal(result.title, "Gonfleur SFGSUP rectangulaire");
+  assert.equal(result.price, 19.28);
+  assert.equal(result.image, photo);
+});
+
+Deno.test("An Amazon parent page triggers at most one retry for the selected variant", async () => {
   const url = "https://www.amazon.fr/dp/B0FPF54XKL";
   const variant = html.replaceAll("B0HB4PS5CX", "B0FPF54XKL")
     .replace(" 60 autocollants NFC &amp; étiquettes ", "Gonfleur SFGSUP rectangulaire")
@@ -83,10 +104,10 @@ Deno.test("An Amazon parent page triggers one retry for the exact variant", asyn
     const requested = [];
     const result = await giftPreview(url + "?ref=shared", async page => {
       requested.push(page.href);
-      const content = resolves && page.searchParams.has("psc") ? variant : parent;
+      const content = resolves && page.searchParams.get("th") === "1" ? variant : parent;
       return new Response(content, { headers: { "Content-Type": "text/html" } });
     });
-    assert.deepEqual(requested, [url, url + "?psc=1"]);
+    assert.deepEqual(requested, [url + "?psc=1", url + "?psc=1&th=1"]);
     assert.equal(result.status, resolves ? "ready" : "unavailable");
     if (resolves) {
       assert.equal(result.title, "Gonfleur SFGSUP rectangulaire");
@@ -94,6 +115,19 @@ Deno.test("An Amazon parent page triggers one retry for the exact variant", asyn
       assert.equal(result.image, photo);
     }
   }
+});
+
+Deno.test("A shortened Amazon link pins the first product ASIN and rejects sibling redirects", async () => {
+  const calls = [];
+  const result = await giftPreview("https://amzn.eu/d/share", async url => {
+    calls.push(url.href);
+    const destination = calls.length === 1
+      ? amazonUrl + "?social_share=XX"
+      : "https://www.amazon.fr/dp/B0HF393VXD";
+    return new Response(null, { status: 302, headers: { Location: destination } });
+  });
+  assert.deepEqual(calls, ["https://amzn.eu/d/share", amazonUrl + "?psc=1"]);
+  assert.equal(result.status, "unavailable");
 });
 
 Deno.test("Unsupported destinations and unsafe redirects are never fetched", async () => {

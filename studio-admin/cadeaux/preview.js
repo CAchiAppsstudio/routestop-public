@@ -75,6 +75,12 @@
         }
         if (data?.status !== "ready") throw new Error("unavailable");
 
+        const importedUrl = typeof data.url === "string" ? productUrl(data.url) : null;
+        if (importedUrl) {
+          currentUrl = importedUrl.href;
+          fields.url.value = currentUrl;
+        }
+
         const price = typeof data.price === "number" && Number.isFinite(data.price) ? data.price : null;
         const values = {
           title: data.title || "",
@@ -90,7 +96,7 @@
           }
         }
         verified = price !== null && /^\d{4}-\d{2}-\d{2}$/.test(data.checkedAt)
-          ? { url, price, date: data.checkedAt } : null;
+          ? { url: currentUrl, price, date: data.checkedAt } : null;
         showImage();
         status.textContent = requiredFields.every(field => fields[field].value.trim())
           ? "Fiche préremplie. Tu peux corriger les informations avant de valider."

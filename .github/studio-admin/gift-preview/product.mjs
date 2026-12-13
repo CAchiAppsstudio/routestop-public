@@ -50,10 +50,12 @@ function merchantUrl(input) {
   const asin = asinFrom(url);
   if (!asin) return null;
   const direct = new URL("https://www.amazon.fr/dp/" + asin);
-  for (const name of ["th", "psc", "smid", "m", "seller"]) {
+  for (const name of ["th", "smid", "m", "seller"]) {
     const value = url.searchParams.get(name);
     if (value) direct.searchParams.set(name, value);
   }
+  // Without psc, Amazon can render the parent product even on a child ASIN URL.
+  direct.searchParams.set("psc", "1");
   return direct;
 }
 
@@ -160,19 +162,23 @@ function offerPrice(offers) {
   return prices.size === 1 ? [...prices][0] : null;
 }
 
-function amazonVariantMismatch(document, url) {
-  const selected = document.querySelector("#ASIN")?.getAttribute("value");
-  return Boolean(selected && selected.toUpperCase() !== asinFrom(url));
+function amazonVariantMatches(document, url) {
+  const selected = document.querySelector("#ASIN")?.getAttribute("value")?.toUpperCase();
+  return Boolean(selected && selected === asinFrom(url));
+}
+
+function amazonSeller(url) {
+  return url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller");
 }
 
 function amazonProduct(document, url) {
-  if (amazonVariantMismatch(document, url)) return null;
+  if (!amazonVariantMatches(document, url)) return null;
   const title = shortTitle(document.querySelector("#productTitle")?.textContent);
   if (!title) return null;
   const picture = document.querySelector("#landingImage, #imgBlkFront");
   const image = imageUrl([picture?.getAttribute("data-old-hires"), picture?.getAttribute("src")], url);
 
-  const seller = url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller");
+  const seller = amazonSeller(url);
   const sellerPage = document.querySelector("#sellerProfileTriggerId")?.getAttribute("href");
   const displayedSeller = httpsUrl(sellerPage, url)?.searchParams.get("seller");
   let price = null;
@@ -303,10 +309,9 @@ async function readPage(response) {
 export async function giftPreview(input, fetchPage = fetch) {
   let url = merchantUrl(input);
   if (!url) return { status: "unsupported" };
-  const preferredSeller = amazonHosts.has(url.hostname)
-    ? url.searchParams.get("smid") || url.searchParams.get("m") || url.searchParams.get("seller")
-    : null;
-  const preferredAsin = asinFrom(url);
+  const isAmazon = amazonHosts.has(url.hostname);
+  let preferredAsin = isAmazon ? asinFrom(url) : null;
+  let preferredSeller = isAmazon ? amazonSeller(url) : null;
   const preferredHappyBulleId = happyBulleHosts.has(url.hostname) ? happyBulleProductId(url) : null;
   const signal = AbortSignal.timeout(10000);
   let retriedVariant = false;
@@ -329,8 +334,13 @@ export async function giftPreview(input, fetchPage = fetch) {
       if (preferredHappyBulleId && (!happyBulleHosts.has(url.hostname) || happyBulleProductId(url) !== preferredHappyBulleId)) {
         return { status: "unavailable" };
       }
+      if (!preferredAsin && amazonHosts.has(url.hostname)) {
+        // A short link first reveals the variant and seller in its destination.
+        preferredAsin = asinFrom(url);
+        preferredSeller = amazonSeller(url);
+      }
       if (preferredSeller) url.searchParams.set("smid", preferredSeller);
-      if (retriedVariant) url.searchParams.set("psc", "1");
+      if (retriedVariant) url.searchParams.set("th", "1");
       continue;
     }
     const html = await readPage(response);
@@ -340,10 +350,9 @@ export async function giftPreview(input, fetchPage = fetch) {
     }
     const document = parse(html);
     if (amazonHosts.has(url.hostname) && !retriedVariant &&
-        !url.searchParams.has("psc") && amazonVariantMismatch(document, url)) {
-      // Amazon may render the parent product until the specific variant is selected.
+        url.searchParams.get("th") !== "1" && !amazonVariantMatches(document, url)) {
       retriedVariant = true;
-      url.searchParams.set("psc", "1");
+      url.searchParams.set("th", "1");
       continue;
     }
     const product = extractDocumentProduct(document, url);
@@ -351,6 +360,7 @@ export async function giftPreview(input, fetchPage = fetch) {
     return {
       status: "ready",
       ...product,
+      ...(preferredAsin ? { url: url.href } : {}),
       ...giftMetadata(document, url, product.title),
       checkedAt: product.price === null ? null : dateInParis.format(new Date()),
     };
