@@ -1,0 +1,67 @@
+.qa-widget, .qa-panel {
+  --qa-urgent: #d32b53;
+  --qa-review: #e59521;
+  --qa-clear: #149779;
+  --qa-done: #8348df;
+}
+.dashboard-tile.qa-widget { padding-top: 20px; gap: 10px; }
+.dashboard-tile.qa-widget:hover { transform: none; }
+.qa-widget small, .qa-panel small { font-size: 12px; color: var(--muted); font-weight: 500; }
+.qa-graph { display: grid; grid-template-columns: 35% 1fr; gap: 14px; align-items: center; }
+.qa-ring { padding: 9px; width: min(112px, 100%); aspect-ratio: 1; border-radius: 50%; justify-self: center; }
+.qa-ring span { display: flex; flex-direction: column; justify-content: center; height: 100%; background: white; border-radius: 50%; color: var(--muted); font-size: 12px; font-weight: 550; }
+.qa-ring b { font-size: clamp(20px, 3vw, 26px); letter-spacing: -1px; color: var(--text); }
+.qa-count { width: 100%; padding: 6px 8px; background: transparent; color: var(--text); display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 550; text-align: left; }
+.qa-count strong { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; }
+.qa-count i { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--qa-done); }
+.qa-count.clear i { background: var(--qa-clear); }
+.qa-count.review i { background: var(--qa-review); }
+.qa-count.urgent i { background: var(--qa-urgent); }
+.qa-legacy { background: transparent; border-radius: 0; padding: 12px 0 0; align-items: center; }
+.qa-count:hover:not(:disabled), .qa-tabs button:hover:not(:disabled) { background: var(--violet-soft); filter: none; }
+.qa-panel [hidden] { display: none; }
+.qa-tabs, .qa-filters, .qa-site, .qa-card footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qa-tabs button { background: white; font-size: 13px; border: 1px solid var(--border); color: var(--text); padding: 10px 12px; }
+.qa-tabs button b { margin-left: 4px; color: var(--muted); }
+.qa-tabs button[aria-pressed=true], .qa-tabs button[aria-pressed=true]:hover:not(:disabled) { background: var(--violet); border-color: var(--violet); color: white; }
+.qa-tabs button[aria-pressed=true] b { color: white; }
+.qa-info { font-size: 13px; color: var(--muted); margin: 14px 0; }
+.qa-info summary { cursor: pointer; color: var(--violet); font-weight: 650; }
+.qa-info p { margin: 8px 0; }
+.qa-filters input { flex: 1; min-width: 175px; }
+.qa-filters select { width: auto; }
+.qa-results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(445px,100%),1fr)); gap: 12px; margin-top: 14px; }
+.qa-results > [data-more], .qa-results > .empty { grid-column: 1 / -1; }
+.qa-panel[aria-busy=true] button { pointer-events: none; }
+.qa-panel button:focus-visible { outline-offset: 2px; }
+.qa-message:not(:empty) { background: var(--violet-soft); color: var(--text); font-size: 14px; padding: 10px 14px; margin-top: 10px; border-radius: 12px; }
+.qa-message button { padding: 6px 10px; }
+.qa-card { display: flex; flex-direction: column; border: 1px solid var(--border); background: white; padding: 17px 20px; border-radius: 16px; overflow-wrap: anywhere; }
+.qa-card.qa-high { border-left: 4px solid var(--qa-urgent); }
+.qa-card h3 { margin: 0; font-size: 17px; }
+.qa-card a { color: var(--violet); font-size: 13px; font-weight: 700; text-decoration: none; }
+.qa-card a:hover { text-decoration: underline; }
+.qa-site { gap: 12px; }
+.qa-site div { min-width: 0; flex: 1; }
+.qa-site small:empty { display: none; }
+.qa-site a { background: var(--violet-soft); padding: 9px 12px; border-radius: 10px; }
+.qa-check { margin-top: 12px; line-height: 1.5; font-size: 14px; }
+.qa-check p { color: var(--muted); margin: 2px 0 0; }
+.qa-card footer { padding-top: 14px; margin-top: auto; font-size: 13px; }
+.qa-card footer button { font-size: 13px; }
+.qa-card footer button:last-child { margin-left: auto; }
+.qa-fix { color: var(--red); background: var(--red-soft); }
+.qa-access { margin-top: 14px; }
+@media (max-width: 680px) {
+  .qa-widget .tile-top { gap: 8px; }
+  .qa-graph { gap: 6px; }
+  .qa-count { min-height: 36px; }
+  .qa-card { padding: 14px; }
+  .qa-site { gap: 7px; }
+  .qa-site h3 { font-size: 15px; }
+  .qa-card footer { gap: 6px; }
+  .qa-card footer button, .qa-tabs button { padding: 10px 8px; font-size: 12px; min-height: 40px; }
+  .qa-tabs { gap: 6px; }
+  .qa-filters select { flex: 1; }
+  .qa-card footer button:last-child { margin-left: 0; }
+}

@@ -51,7 +51,7 @@
     home: ['L’essentiel', 'Accueil'],
     actions: ['Qualité', 'Signalements reçus'],
     links: ['Qualité', 'Prix à associer'],
-    areas: ['Qualité', 'Accès à vérifier'],
+    areas: ['Qualité', 'Qualité des aires'],
     data: ['Fraîcheur des informations', 'Mises à jour des données'],
     releases: ['Suivi technique', 'Livraisons'],
     stats: ['Diffusion', 'Téléchargements'],
@@ -79,6 +79,9 @@
   const state = {
     home: null,
     areaChecks: null,
+    audit: null,
+    auditTab: null,
+    auditCheckedAt: 0,
     reports: [],
     data: null,
     fuelLinkCandidates: null,
@@ -362,6 +365,9 @@
   function clearState() {
     state.home = null;
     state.areaChecks = null;
+    state.audit = null;
+    state.auditTab = null;
+    state.auditCheckedAt = 0;
     state.reports = [];
     state.data = null;
     state.fuelLinkCandidates = null;
@@ -534,6 +540,36 @@
     return row;
   }
 
+  function pendingAccess() {
+    return state.areaChecks && window.RouteStopAreaReviewData?.pending?.filter(record => !state.areaChecks.has(record.id)).length;
+  }
+
+  async function loadQuality() {
+    if (!window.RouteStopQuality) return null;
+    state.auditCheckedAt = Date.now();
+    return window.RouteStopQuality.load(client, state.audit).catch(() => null);
+  }
+
+  async function saveDecision(token, decision) {
+    const report = state.audit;
+    if (!report?.findings.some(item => item.token === token)) throw new Error('Dossier expiré');
+    const saved = await query(client.from('admin_catalog_reviews')
+      .upsert({ token, decision }, { onConflict: 'token' }).select('token,decision,decided_at').single());
+    if (report !== state.audit) throw new Error('Recharger les décisions');
+    report.decisions.set(token, saved);
+    if (state.home) renderHome();
+    return saved;
+  }
+
+  function renderAreas() {
+    const access = container => {
+      if (state.areaChecks) window.RouteStopAreaReview.mount(container, state.areaChecks, saveAreaCheck);
+      else container.innerHTML = errorMarkup('Dossiers d’accès indisponibles.');
+    };
+    if (!window.RouteStopQuality) return access($('areas-view'));
+    window.RouteStopQuality.mount($('areas-view'), state.audit, state.auditTab, pendingAccess, access, saveDecision);
+  }
+
   async function loadView(view, force = false) {
     if (!client || !session || state.loading.has(view)) return;
     if (view !== 'areas' && state.loaded.has(view) && !force) {
@@ -551,20 +587,23 @@
         state.syncStatus = await queryOptional(client.rpc('admin_sync_status_v1'), null);
       }
       if (view === 'home') {
-        const [home, operations, emailQuota, downloads, areaChecks] = await Promise.all([
+        const [home, operations, emailQuota, downloads, areaChecks, audit] = await Promise.all([
           query(client.rpc('admin_home_v2')),
           query(client.rpc('admin_operations_v1')),
           query(client.rpc('admin_email_quota_v1')),
           queryOptional(client.rpc('admin_store_downloads_v1'), null),
           loadAreaChecks().catch(() => null),
+          loadQuality(),
         ]);
         state.home = home;
         state.operations = operations;
         state.emailQuota = emailQuota;
         state.storeDownloads = downloads;
         state.areaChecks = areaChecks;
+        state.audit = audit;
       } else if (view === 'areas') {
-        state.areaChecks = await loadAreaChecks();
+        [state.areaChecks, state.audit] = await Promise.all([loadAreaChecks().catch(() => null), loadQuality()]);
+        if (state.home) renderHome();
       } else if (view === 'actions') {
         state.reports = await query(client
           .from('station_reports')
@@ -615,7 +654,7 @@
 
   function renderView(view) {
     if (view === 'home') renderHome();
-    else if (view === 'areas') window.RouteStopAreaReview.mount($('areas-view'), state.areaChecks, saveAreaCheck);
+    else if (view === 'areas') renderAreas();
     else if (view === 'actions') renderReports();
     else if (view === 'data') renderData();
     else if (view === 'links') renderFuelLinks();
@@ -626,6 +665,7 @@
 
   function handleNavigationAction(event) {
     const button = event.target.closest('[data-go-view]');
+    if (button?.dataset.goView === 'areas') state.auditTab = button.dataset.auditTab || null;
     if (button) setView(button.dataset.goView);
   }
 
@@ -642,7 +682,7 @@
     const reviews = rows.filter(isOsmReviewOnly).length;
     const recentWaiting = rows.filter(run => isSyncDataFresh(run) && run.metadata?.deferred).length;
     const pendingReports = payload.reports?.pending;
-    const dossierCount = state.areaChecks && window.RouteStopAreaReviewData?.pending?.filter(record => !state.areaChecks.has(record.id)).length;
+    const dossierCount = pendingAccess();
     const downloads = storeDownloadSummary(state.storeDownloads);
     const count = value => value == null ? '—' : formatNumber(value);
     const cards = [
@@ -656,7 +696,7 @@
         detail: pendingReports == null ? 'Nombre non disponible' : pendingReports ? 'en attente de ta réponse' : 'Aucun signalement en attente',
         action: 'Lire et traiter', tone: '',
       },
-      {
+      window.RouteStopQuality ? { widget: window.RouteStopQuality.widget(state.audit, dossierCount) } : {
         view: 'areas', icon: '◇', label: 'Aires à vérifier', value: count(dossierCount),
         detail: dossierCount == null ? 'Dossier non disponible' : 'dossiers d’accès en attente',
         action: 'Vérifier les accès et les prix', tone: '',
@@ -673,7 +713,7 @@
     $('home-view').innerHTML = `
       ${renderQuotaOverview()}
       <div class="dashboard-grid">
-        ${cards.map(card => `<button type="button" class="dashboard-tile ${card.tone}" data-go-view="${card.view}" aria-haspopup="dialog">
+        ${cards.map(card => card.widget || `<button type="button" class="dashboard-tile ${card.tone}" data-go-view="${card.view}" aria-haspopup="dialog">
           <span class="tile-top"><span class="tile-icon" aria-hidden="true">${card.icon}</span><span class="tile-label">${escapeHtml(card.label)}</span></span>
           <span class="tile-value">${escapeHtml(card.value)}</span>
           <span class="tile-detail">${escapeHtml(card.detail)}</span>
@@ -2373,6 +2413,15 @@
     if (activePoll) return;
     activePoll = window.setInterval(() => {
       refreshStoreDownloads();
+      if (activeView === 'home' && session && document.visibilityState === 'visible'
+        && !state.loading.has('home') && Date.now() - state.auditCheckedAt >= 1800000) {
+        const currentSession = session;
+        loadQuality().then(report => {
+          if (currentSession !== session || activeView !== 'home' || state.loading.has('home')) return;
+          state.audit = report;
+          renderHome();
+        });
+      }
       const dataActive = (state.data?.recentRuns ?? []).some((run) => ACTIVE_SYNC_STATUSES.has(run.status))
         || (state.home?.data?.activeRuns ?? []).length > 0;
       const releaseActive = state.releases.some((run) => ACTIVE_RELEASE_STATUSES.has(run.status))
