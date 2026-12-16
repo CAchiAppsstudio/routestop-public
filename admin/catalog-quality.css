@@ -8,8 +8,8 @@
 .dashboard-tile.qa-widget:hover { transform: none; }
 .qa-widget small, .qa-panel small { font-size: 12px; color: var(--muted); font-weight: 500; }
 .qa-graph { display: grid; grid-template-columns: 35% 1fr; gap: 14px; align-items: center; }
-.qa-ring { padding: 9px; width: min(112px, 100%); aspect-ratio: 1; border-radius: 50%; justify-self: center; }
-.qa-ring span { display: flex; flex-direction: column; justify-content: center; height: 100%; background: white; border-radius: 50%; color: var(--muted); font-size: 12px; font-weight: 550; }
+.qa-ring { position: relative; appearance: none; padding: 0; width: min(112px, 100%); aspect-ratio: 1; border-radius: 50%; justify-self: center; }
+.qa-ring span { position: absolute; inset: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: white; border-radius: 50%; color: var(--muted); font-size: 12px; font-weight: 550; }
 .qa-ring b { font-size: clamp(20px, 3vw, 26px); letter-spacing: -1px; color: var(--text); }
 .qa-count { width: 100%; padding: 6px 8px; background: transparent; color: var(--text); display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 550; text-align: left; }
 .qa-count strong { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; }
