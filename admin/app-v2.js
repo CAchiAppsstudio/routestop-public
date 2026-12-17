@@ -109,7 +109,7 @@
   let sessionSubscription;
   let sessionTimer;
   let sessionRevision = 0;
-  let activeView = window.location?.hash === '#aires' ? 'areas' : 'home';
+  let activeView = window.location?.hash === '#aires' ? 'areas' : window.location?.hash === '#signalements' ? 'actions' : 'home';
   let statusFilter = 'pending';
   let search = '';
   let fuelLinkFilter = 'all';
@@ -488,7 +488,14 @@
       drawer.showModal();
       document.body.classList.add('drawer-open');
     }
-    await loadView(view, false);
+    if (view === 'actions') {
+      statusFilter = 'pending';
+      reportsPage = 1;
+      search = '';
+      $('search').value = '';
+      $('status-tabs').querySelectorAll('button').forEach(button => button.classList.toggle('active', button.dataset.status === statusFilter));
+    }
+    await loadView(view, view === 'actions');
     drawer.scrollTop = 0;
   }
 
@@ -610,6 +617,11 @@
           .select('id, station_id, station_name, station_brand, station_lat, station_lon, station_source, operator_source, report_type, target_label, details, snapshot, status, created_at, reviewed_at, review_note')
           .order('created_at', { ascending: false })
           .limit(250)) ?? [];
+        if (state.reports.length) {
+          const reports = state.reports;
+          const info = await queryOptional(client.rpc('admin_report_followup', { p_ids: reports.map(report => report.id) }), {}).catch(() => ({}));
+          for (const report of reports) report.followup = info[report.id];
+        }
       } else if (view === 'data') {
         state.data = await query(client.rpc('admin_data_v2'));
       } else if (view === 'links') {
@@ -693,8 +705,8 @@
       },
       {
         view: 'actions', icon: '✉', label: 'Signalements reçus', value: count(pendingReports),
-        detail: pendingReports == null ? 'Nombre non disponible' : pendingReports ? 'en attente de ta réponse' : 'Aucun signalement en attente',
-        action: 'Lire et traiter', tone: '',
+        detail: pendingReports == null ? 'Nombre non disponible' : pendingReports ? 'À vérifier' : 'Aucun signalement en attente',
+        action: 'Lire et traiter', tone: pendingReports > 0 ? 'has-pending' : '',
       },
       window.RouteStopQuality ? { widget: window.RouteStopQuality.widget(state.audit, dossierCount) } : {
         view: 'areas', icon: '◇', label: 'Aires à vérifier', value: count(dossierCount),
@@ -1078,6 +1090,58 @@
     applyReportPage();
   }
 
+  function reportFollowup(report) {
+    const followup = report.followup;
+    if (!followup) return '<div class="meta">Suivi des alertes indisponible.</div>';
+    if (followup.sent) return '<div class="meta">' + (followup.seen
+      ? 'Merci affiché dans l’application' : 'Merci enregistré · en attente d’affichage') + '</div>';
+    if (report.status !== 'pending') return '';
+    const reminder = Date.now() - Date.parse(report.created_at) >= 48 * 3600000;
+    const message = {
+      waiting: 'en attente', queued: 'en cours', accepted: 'accepté par le service d’envoi', failed: 'échec de l’envoi',
+    }[followup.alert] || 'état inconnu';
+    return '<div class="meta">' + (reminder ? 'Rappel 48 h' : 'E-mail admin') + ' · ' + message + '</div>';
+  }
+
+  function thanksEditor(report, combined) {
+    const followup = report.followup;
+    if (!followup || followup.sent) return '';
+    if (combined ? report.status !== 'pending' : report.status !== 'reviewed' || !followup.corrected) return '';
+    const added = !combined && followup.added?.length === 1 ? followup.added[0] : '';
+    const message = added
+      ? 'Tu avais raison : ' + added + ' manquait sur la fiche. Je viens de l’ajouter grâce à ton signalement. Bonne route !'
+      : 'Grâce à ton signalement, j’ai corrigé la fiche de cette aire. Merci d’avoir pris le temps de me prévenir et bonne route !';
+    const id = escapeHtml(report.id);
+    return `<details class="thank-box">
+      <summary>${combined ? 'Corriger et remercier' : 'Remercier dans l’application'}</summary>
+      <label>Message privé pour l’auteur du signalement
+        <textarea data-report-field="thanks" data-id="${id}" rows="4" maxlength="360">${escapeHtml(message)}</textarea>
+      </label>
+      <div class="meta">Sur l’accueil de RouteStop, une seule fois. Signé Anthony · RouteStop. Aucun e-mail à l’utilisateur.</div>
+      <button type="button" data-report-action="${combined ? 'correct-thanks' : 'thanks'}" data-id="${id}">${combined ? 'Appliquer la correction et remercier' : 'Envoyer le merci dans l’application'}</button>
+    </details>`;
+  }
+
+  async function thankReport(id, combined) {
+    const message = fieldValue(id, 'thanks');
+    if (message.length < 4 || message.length > 360) return showFeedback('Écris un message de 4 à 360 caractères.');
+    const correction = combined ? buildOverridePayload(id) : null;
+    if (combined && !Object.keys(correction).some(key => key !== 'note')) {
+      return showFeedback('Indique la correction à appliquer avant de remercier.');
+    }
+    const { error } = await client.rpc('admin_thank_report', {
+      p_report_id: id, p_message: message, p_correction: correction,
+      p_note: combined ? fieldValue(id, 'reviewNote') : null,
+    });
+    if (error && error.message !== 'already_thanked') {
+      if (error.message === 'correction_required') return showFeedback('Vérifie la correction active avant de remercier.');
+      throw error;
+    }
+    invalidate('home', 'actions', 'data', 'links');
+    await loadView('actions', true);
+    showFeedback(error ? 'Déjà remercié. Aucun doublon.' : 'Merci enregistré pour l’application. Aucun e-mail à l’utilisateur.');
+  }
+
   function renderReport(report) {
     const status = report.status || 'pending';
     const snapshot = report.snapshot && typeof report.snapshot === 'object' ? report.snapshot : {};
@@ -1107,6 +1171,7 @@
           <span class="pill ${statusTone}">${escapeHtml(REPORT_STATUSES[status] || status)}</span>
         </div>
 
+        ${reportFollowup(report)}
         <div class="report-copy">
           <strong>${escapeHtml(report.target_label || REPORT_TYPES[report.report_type] || 'Signalement')}</strong>
           ${escapeHtml(report.details || 'Aucun détail fourni.')}
@@ -1158,9 +1223,11 @@
             <div class="report-actions">
               <button data-report-action="apply-correction" data-id="${escapeHtml(report.id)}" type="button">Appliquer la correction</button>
             </div>
+            ${thanksEditor(report, true)}
           </div>
         </details>
 
+        ${thanksEditor(report, false)}
         <div class="report-actions">
           ${status !== 'reviewed' ? `<button class="ghost" data-report-action="reviewed" data-id="${escapeHtml(report.id)}" type="button">Traiter sans modification</button>` : ''}
           ${status !== 'pending' ? `<button class="ghost" data-report-action="pending" data-id="${escapeHtml(report.id)}" type="button">Remettre à traiter</button>` : ''}
@@ -1184,7 +1251,9 @@
     if (!id || !action) return;
     button.disabled = true;
     try {
-      if (action === 'apply-correction') {
+      if (action === 'correct-thanks' || action === 'thanks') {
+        await thankReport(id, action === 'correct-thanks');
+      } else if (action === 'apply-correction') {
         await applyReport(id, 'reviewed', buildOverridePayload(id));
       } else if (['pending', 'reviewed', 'rejected'].includes(action)) {
         await applyReport(id, action, {});
@@ -2409,9 +2478,27 @@
     }, 700);
   }
 
+  let reportBadgeCheckedAt = 0;
+  async function refreshReportBadge() {
+    if (!session || !client || !state.home || activeView !== 'home' || state.loading.has('home')
+      || document.visibilityState === 'hidden' || Date.now() - reportBadgeCheckedAt < 60000) return;
+    const owner = session;
+    reportBadgeCheckedAt = Date.now();
+    try {
+      const { count, error } = await client.from('station_reports').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+      if (error || count == null || !state.home || session !== owner || state.home.reports?.pending === count) return;
+      state.home.reports = { ...state.home.reports, pending: count };
+      invalidate('actions');
+      if (activeView === 'home' && !state.loading.has('home')) renderHome();
+    } catch {
+      return;
+    }
+  }
+
   function startActivePoll() {
     if (activePoll) return;
     activePoll = window.setInterval(() => {
+      refreshReportBadge();
       refreshStoreDownloads();
       if (activeView === 'home' && session && document.visibilityState === 'visible'
         && !state.loading.has('home') && Date.now() - state.auditCheckedAt >= 1800000) {
