@@ -756,14 +756,17 @@
     const summary = storeDownloadSummary(state.storeDownloads);
     const automatic = state.storeDownloads?.automatic === true;
     const sync = Array.isArray(state.storeDownloads?.sync) ? state.storeDownloads.sync : [];
-    const manualPlatforms = ['ios', 'android'].filter(platform => !automatic
+    const devices = state.storeDownloads?.deviceImport === true;
+    const manualPlatforms = (devices ? ['ios'] : ['ios', 'android']).filter(platform => !automatic
       || !sync.some(row => row.platform === platform && row.status !== 'not_configured'));
-    const details = row => row ? `Données au ${formatDateOnly(row.asOf)} · ${row.source === 'manual_store_report' || !row.source ? 'relevé manuel' : 'rapport automatique'}`
+    const details = row => row ? `Données au ${formatDateOnly(row.asOf)} · ${row.source === 'play_console_devices' ? 'Play Console · en attente de confirmation automatique' : row.source === 'manual_store_report' || !row.source ? 'relevé manuel' : 'rapport automatique'}`
       : 'Rapport du store à renseigner';
     const statusText = platform => {
       const item = sync.find(row => row.platform === platform);
       if (!item) return '';
-      const label = item.messageCode === 'google_report_pending' ? 'Export automatique Google en retard · la Play Console peut afficher des chiffres plus récents'
+      const label = item.messageCode === 'google_device_conflict' ? 'Écart détecté entre les sources Google · vérifier le graphique'
+        : item.messageCode === 'apple_report_pending' ? 'Prochain rapport Apple en attente'
+        : item.messageCode === 'google_report_pending' ? 'Export automatique Google en retard · la Play Console peut afficher des chiffres plus récents'
         : item.messageCode === 'google_report_stale' ? 'Export Google ancien ou incomplet · rattrapage automatique toujours actif'
         : item.messageCode === 'google_report_http_403' ? 'Google refuse encore l’accès automatique · dernier chiffre conservé'
         : item.messageCode === 'apple_report_http_403' ? 'Apple refuse l’accès aux rapports · vérifier les accords et les autorisations dans App Store Connect'
@@ -785,12 +788,24 @@
         <div><strong>Android · ${summary.android ? formatNumber(summary.android.firstDownloads) : '—'}</strong><p class="hint">${escapeHtml(details(summary.android))}</p>${statusText('android')}</div>
       </div>
       ${summary.total === null ? '<p class="hint">Total indisponible : deux relevés valides avec la même date de début sont nécessaires.</p>' : ''}
-      <p class="hint">Google annonce 3 à 7 jours de délai pour ses exports automatiques, parfois après la Play Console. Les nouveaux rapports sont rattrapés sans doublons. Ce n’est pas un compteur en temps réel.</p>
+      ${devices ? `<p class="hint">Apple : premières unités de l’app. Android : nouveaux appareils, tous pays.</p>
+      <p class="hint">Pour comparer dans App Store Connect, choisis RouteStop → Unités → heure du Pacifique (UTC−8 en hiver, UTC−7 en été), pas UTC.</p>
+      ${state.storeDownloads.deviceConflict ? '<p role="alert">Google a révisé ses chiffres. Seul le rapport automatique est affiché. Vérifie le nouvel export avant de le remplacer.</p>' : ''}
+      <details class="download-entry"><summary>Importer un relevé Google Play plus récent</summary>
+        <p class="hint">Facultatif : le serveur continue seul. Dans RouteStop, exporte les données brutes sur 30 jours en français : Acquisition d’appareils → Nouveaux appareils → Cumul → Quotidiennes → Tous les pays/régions. Inclus la dernière date du rapport automatique et uniquement des jours terminés.</p>
+        <div class="store-links"><a class="ghost" href="https://play.google.com/console/u/0/developers/5130624800963001569/app/4974573420398337108/statistics?metrics=DEVICE_ACQUISITION-NEW-EVENTS-CUMULATIVE-DAY&amp;dimension=COUNTRY&amp;dimensionValues=OVERALL&amp;tab=APP_STATISTICS" target="_blank" rel="noopener noreferrer">Ouvrir les statistiques RouteStop</a></div>
+        <form data-device-chart class="store-download-form">
+          <label>Export Play Console<input name="chart" type="file" accept=".csv,text/csv" required></label>
+          <button type="submit">Vérifier le CSV</button>
+          <p class="hint" role="status" data-chart-message></p>
+        </form>
+      </details>` : ''}
+      <p class="hint">Google annonce 3 à 7 jours de délai pour ses exports automatiques. Une journée déjà comptée n’est jamais additionnée une deuxième fois.</p>
       ${history.length ? `<details class="small-help"><summary>Historique des relevés communs</summary><div class="download-history"><table><thead><tr><th>Date des données</th><th>iOS</th><th>Android</th><th>Total</th></tr></thead><tbody>${history.map(row => `<tr><td>${escapeHtml(formatDateOnly(row.asOf))}</td><td>${formatNumber(row.ios)}</td><td>${formatNumber(row.android)}</td><td>${formatNumber(row.total)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
       <details class="small-help"><summary>Que comptent ces chiffres ?</summary><p class="hint">Mises à jour et réinstallations exclues. Une personne présente sur les deux plateformes peut compter deux fois. Ce total n’est pas un nombre d’utilisateurs uniques. Il additionne les derniers chiffres connus, pas nécessairement arrêtés au même jour. L’historique compare uniquement les relevés à date commune.${automatic ? ' Seuls les rapports récupérés et vérifiés actualisent les chiffres.' : ' Le relevé ne s’actualise pas automatiquement tant que le contrôle quotidien n’est pas activé.'}</p></details>
       ${manualPlatforms.length ? `
       <details class="download-entry"><summary>Mettre à jour un relevé</summary>
-        <p class="hint">Apple : « Premiers téléchargements » ou « Unités » dans Tendances, filtrées sur RouteStop. Google : « Acquisition d’utilisateurs » → « Nouveaux utilisateurs ». Choisir tous les pays et la même période. Pour un total depuis le lancement, prendre une date de début antérieure au lancement des deux versions. Ne pas utiliser « Audience ayant installé l’application ». Chaque store conserve son fuseau de reporting.</p>
+        <p class="hint">Apple : « Unités » dans Tendances, filtrées sur RouteStop en heure du Pacifique. Choisir tous les pays et la même période.</p>
         <div class="store-links"><a class="ghost" href="https://appstoreconnect.apple.com/trends" target="_blank" rel="noopener noreferrer">Ouvrir App Store Connect</a>
         <a class="ghost" href="https://play.google.com/console/u/0/developers/5130624800963001569/app/4974573420398337108/statistics" target="_blank" rel="noopener noreferrer">Ouvrir Google Play</a></div>
         <form data-store-downloads class="store-download-form">
@@ -810,7 +825,39 @@
     return new Date(`${value}T12:00:00Z`).toLocaleDateString('fr-FR');
   }
 
+  async function importDeviceChart(form) {
+    const button = form.querySelector('button');
+    const message = form.querySelector('[data-chart-message]');
+    const file = form.elements.chart.files[0];
+    if (!file || button.disabled) return;
+    button.disabled = true;
+    message.textContent = '';
+    let sending = false;
+    try {
+      if (file.size > 1000000) throw Error('size');
+      const points = window.RouteStopChart.parse(await file.text());
+      const latest = points.at(-1);
+      if (!form.isConnected || !window.confirm(`Confirmer que cet export concerne RouteStop ?\n${points.length} jours · ${formatNumber(latest.total)} appareils au ${formatDateOnly(latest.day)} (tous pays).\nLe cumul ne sera pas ajouté au total existant.`)) return;
+      sending = true;
+      const receipt = await query(client.rpc('admin_import_device_chart_v1', { p_points: points }));
+      invalidate('home', 'stats');
+      await loadView('stats', true);
+      showFeedback(receipt.changed ? 'Relevé Google vérifié et intégré.' : 'Relevé déjà pris en compte, aucun doublon.');
+    } catch (error) {
+      message.textContent = !sending ? 'Export invalide. Vérifie la langue, la colonne tous pays, le cumul quotidien et la continuité des dates.'
+        : error.message === 'chart_conflict' ? 'Les cumuls diffèrent du relevé existant. Aucun chiffre n’a été remplacé.'
+        : error.message === 'missing_chart_overlap' || error.message === 'stale_chart' ? 'Inclus le dernier jour du rapport automatique et un cumul plus récent.'
+        : error.message === 'invalid_chart_series' ? 'Utilise uniquement des journées terminées, sans date manquante.'
+        : 'Import non confirmé. Vérifie ta session administrateur et recharge les relevés.';
+    } finally { button.disabled = false; }
+  }
+
   async function saveStoreDownloads(event) {
+    const chart = event.target.closest('[data-device-chart]');
+    if (chart) {
+      event.preventDefault();
+      return importDeviceChart(chart);
+    }
     const form = event.target.closest('[data-store-downloads]');
     if (!form) return;
     event.preventDefault();
@@ -2523,6 +2570,7 @@
 
   async function refreshStoreDownloads() {
     if (!client || !session || storeDownloadRefreshing || document.visibilityState === 'hidden'
+      || (activeView === 'stats' && $('stats-view').querySelector('[data-device-chart] input')?.files?.length)
       || !['home', 'stats'].includes(activeView) || state.loading.has(activeView)
       || Date.now() - storeDownloadCheckedAt < 300000
       || document.activeElement?.closest?.('[data-store-downloads]')) return;
