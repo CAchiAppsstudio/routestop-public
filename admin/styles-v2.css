@@ -2034,6 +2034,38 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .quota-overview-metric strong { display: block; margin: 6px 0; font-size: 17px; }
 .quota-overview-track { display: block; height: 4px; overflow: hidden; border-radius: 4px; background: var(--border); }
 .quota-overview-track i { display: block; height: 100%; background: currentColor; }
+.api-activity {
+  margin-bottom: 20px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--surface);
+}
+.api-activity:hover, .api-activity[open] { border-color: var(--violet); }
+.api-activity summary {
+  display: grid; grid-template-columns: minmax(210px, 2fr) minmax(0, 3fr) auto;
+  align-items: center; gap: 16px; padding: 18px 26px; cursor: pointer; list-style: none;
+}
+.api-activity summary::-webkit-details-marker { display: none; }
+.api-activity summary::after {
+  content: ""; width: 9px; height: 9px; border: solid var(--violet); border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.api-activity[open] summary::after { transform: rotate(225deg); }
+.api-heading { font-size: 17px; font-weight: 750; }
+.api-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+.api-count { font-size: 13px; font-weight: 650; border-left: 1px solid var(--border); padding: 0 4px; font-variant-numeric: tabular-nums; }
+.api-count strong { display: block; color: var(--violet); font-size: 26px; line-height: 1.15; margin-top: 3px; overflow-wrap: anywhere; }
+.api-activity small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 450; }
+.api-activity .api-change { color: var(--violet); font-weight: 650; }
+.api-info { padding: 0 26px 18px; font-size: 13px; line-height: 1.5; }
+.api-info p { margin: 0 0 8px; }
+@media (max-width: 760px) {
+  .api-activity summary { grid-template-columns: 1fr auto; padding: 16px 12px; }
+  .api-activity summary::after { grid-area: 1 / 2; margin-right: 6px; }
+  .api-counts { grid-column: 1 / -1; }
+  .api-count:first-child { border-left: 0; }
+  .api-count small { font-size: 11px; }
+  .api-info { padding: 0 14px 14px; }
+  .api-info .store-links a { white-space: normal; }
+}
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .dashboard-tile {
   display: flex; flex-direction: column; align-items: stretch;
