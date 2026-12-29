@@ -1,7 +1,41 @@
-.studio-back { text-decoration: none; white-space: nowrap; }
+.studio-links { display: flex; gap: 8px; }
+.studio-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
 .studio-back:hover { text-decoration: underline; }
+#logout-btn { min-height: 44px; }
 [data-studio-route] #admin-state { display: none; }
 #studio-route-status { margin: 1.5rem 0; }
+
+@media (max-width: 820px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .brand { grid-area: 1 / 1; min-width: 0; gap: 8px; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+  .brand .eyebrow { display: none; }
+  .brand h1 { font-size: clamp(16px, 4.5vw, 20px); }
+  .top-actions { display: contents; }
+  #logout-btn { grid-area: 1 / 2; padding: 8px 10px; font-size: 14px; }
+  .studio-links { grid-area: 2 / 1 / auto / -1; }
+  .studio-back { flex: 1 1 0; min-width: 0; padding: 8px 5px; font-size: 14px; }
+  .studio-back:first-child { flex-grow: 1.4; }
+}
+@media (max-height: 500px) {
+  .topbar { position: static; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   [data-studio-route] #app-shell:not(.hidden) {

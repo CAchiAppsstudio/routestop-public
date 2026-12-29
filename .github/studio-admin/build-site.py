@@ -38,11 +38,13 @@ def git(*args: str) -> bytes:
 def studio_routestop(page: str) -> str:
     additions = {
         '<html lang="fr">': '<html lang="fr" data-studio-route>',
-        '  </head>': '    <link rel="stylesheet" href="./entry.css" />\n  </head>',
+        '  </head>': '    <link rel="stylesheet" href="./entry.css?v=20261229-studio-activity" />\n  </head>',
         '      <div class="top-actions">': (
             '      <div class="top-actions">\n'
-            '        <a class="ghost studio-back" href="../#retour-studio">← Accueil du studio</a>\n'
-            '        <a class="ghost studio-back hidden" id="studio-security-link" href="../securite/">Sécurité</a>'
+            '        <nav class="studio-links" aria-label="Navigation du studio">\n'
+            '          <a class="ghost studio-back" href="../#retour-studio">← Accueil du studio</a>\n'
+            '          <a class="ghost studio-back hidden" id="studio-security-link" href="../securite/">Sécurité</a>\n'
+            '        </nav>'
         ),
         '    <main class="layout">': (
             '    <main class="layout">\n'
@@ -55,7 +57,8 @@ def studio_routestop(page: str) -> str:
             'src="../admin/vendor/supabase-js-2.105.1.js"></script>\n'
             '    <script src="../session.js?v=20261126-apple-code"></script>'
         ),
-        './app-v2.js?v=20261124-source-recovery': './app-v2.js?v=20261126-mfa',
+        './app-v2.js?v=20261124-source-recovery': './app-v2.js?v=20261229-studio-activity',
+        './styles-v2.css?v=20261114-downloads-known': './styles-v2.css?v=20261229-studio-activity',
     }
     for original, studio in additions.items():
         if page.count(original) != 1:

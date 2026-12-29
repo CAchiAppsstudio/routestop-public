@@ -90,6 +90,7 @@
     emailQuota: null,
     syncStatus: null,
     storeDownloads: null,
+    apiActivity: null,
     bulkSync: {
       active: false,
       completed: 0,
@@ -368,6 +369,7 @@
     state.emailQuota = null;
     state.syncStatus = null;
     state.storeDownloads = null;
+    state.apiActivity = null;
     state.bulkSync = { active: false, completed: 0, total: 0, region: null };
     fuelLinkFilter = 'all';
     fuelLinkSearch = '';
@@ -529,16 +531,20 @@
         state.syncStatus = await queryOptional(client.rpc('admin_sync_status_v1'), null);
       }
       if (view === 'home') {
-        const [home, operations, emailQuota, downloads] = await Promise.all([
+        const owner = session;
+        const [home, operations, emailQuota, downloads, activity] = await Promise.all([
           query(client.rpc('admin_home_v2')),
           query(client.rpc('admin_operations_v1')),
           query(client.rpc('admin_email_quota_v1')),
           queryOptional(client.rpc('admin_store_downloads_v1'), null),
+          loadApiActivity(),
         ]);
+        if (owner?.user?.id !== session?.user?.id) return;
         state.home = home;
         state.operations = operations;
         state.emailQuota = emailQuota;
         state.storeDownloads = downloads;
+        state.apiActivity = activity;
       } else if (view === 'actions') {
         state.reports = await query(client
           .from('station_reports')
@@ -645,6 +651,7 @@
     setText('tools-alert', technicalAlerts.length ? `· ${technicalAlerts.length} alerte(s)` : '');
     $('home-view').innerHTML = `
       ${renderQuotaOverview()}
+      ${renderApiActivity($('home-view').querySelector?.('.api-activity')?.open)}
       <div class="dashboard-grid">
         ${cards.map(card => `<button type="button" class="dashboard-tile ${card.tone}" data-go-view="${card.view}" aria-haspopup="dialog">
           <span class="tile-top"><span class="tile-icon" aria-hidden="true">${card.icon}</span><span class="tile-label">${escapeHtml(card.label)}</span></span>
@@ -658,6 +665,97 @@
 
   function kpiCard(label, value, detail) {
     return `<article class="kpi-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(formatNumberOrText(value))}</strong><small>${escapeHtml(detail)}</small></article>`;
+  }
+
+  const parisDate = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  async function loadApiActivity() {
+    const checkedAt = Date.now();
+    const day = parisDate.format(checkedAt);
+    const unavailable = { day, checkedAt, report: null };
+    try {
+      const report = await query(client.rpc('admin_api_activity_v1'));
+      const validCount = value => Number.isSafeInteger(value) && value >= 0;
+      const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+      if (!validDay(report?.today) || (report.latest !== null && !validDay(report.latest))
+        || !Array.isArray(report.periods) || report.periods.length !== 3
+        || !report.periods.every((period, index) =>
+          period.days === [1, 7, 30][index] && validDay(period.start) && validDay(period.end)
+          && validCount(period.covered) && period.covered <= period.days
+          && (period.covered === period.days ? validCount(period.total) : period.total === null)
+          && (period.previous === null || validCount(period.previous))
+          && validCount(period.estimateCovered) && period.estimateCovered <= period.covered
+          && (period.estimateCovered === period.days
+            ? validCount(period.estimate) && period.estimate <= period.total
+            : period.estimate === null)
+          && (period.previousEstimate === null || (period.estimate !== null
+            && validCount(period.previous) && validCount(period.previousEstimate)
+            && period.previousEstimate <= period.previous)))) return unavailable;
+      return { day, checkedAt, report };
+    } catch {
+      return unavailable;
+    }
+  }
+
+  async function refreshApiActivity() {
+    const previous = state.apiActivity;
+    if (!previous || !session || activeView !== 'home' || state.loading.has('home')
+      || document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    const current = previous.report && previous.report.latest === previous.report.today;
+    if (previous.day === parisDate.format(now) && (current || now - previous.checkedAt < 300000)) return;
+    const owner = session.user.id;
+    previous.checkedAt = now;
+    previous.day = parisDate.format(now);
+    const result = await loadApiActivity();
+    if (session?.user?.id !== owner || state.apiActivity !== previous) return;
+    state.apiActivity = result;
+    const section = $('home-view').querySelector('.api-activity');
+    if (section) section.outerHTML = renderApiActivity(section.open);
+  }
+
+  function renderApiActivity(open = false) {
+    const report = state.apiActivity?.report;
+    const dates = date => date.slice(8) + '/' + date.slice(5, 7);
+    const periods = report?.periods ?? [1, 7, 30].map(days => ({ days, total: null, estimate: null }));
+    const periodLabel = days => days === 1 ? 'Hier' : days + ' jours';
+    const technical = periods.filter(period => period.total !== null)
+      .map(period => periodLabel(period.days) + ' : ' + formatNumber(period.total));
+    const message = !report ? 'Relevé indisponible. Nouvelle tentative automatique.'
+      : !report.latest ? 'Premier relevé à minuit, puis une journée complète à mesurer.'
+      : report.latest !== report.today ? 'Relevé de minuit manquant. Les périodes incomplètes restent en attente.'
+      : 'Journées complètes, heure de Paris. Écart par rapport à la période précédente de même durée.';
+    return `
+      <details class="api-activity" ${open ? 'open' : ''}>
+        <summary>
+          <span class="api-heading">Recherches estimées<small>D’après les demandes de prix</small></span>
+          <span class="api-counts">${periods.map(period => {
+            const days = period.days;
+            const label = days === 1 ? 'Hier (J-1)' : periodLabel(days);
+            const change = period.previousEstimate == null ? null : period.estimate - period.previousEstimate;
+            let caption = 'Indisponible';
+            if (period.estimate !== null) caption = days === 1 ? dates(period.end) : dates(period.start) + ' – ' + dates(period.end);
+            else if (report) caption = days === 1 ? 'En attente' : period.estimateCovered + '/' + days + ' j mesurés';
+            return `<span class="api-count">
+              <span>${label}</span>
+              <strong>${period.estimate === null ? '—' : formatNumber(period.estimate)}</strong>
+              <small>${caption}</small>
+              ${change === null ? '' : `<small class="api-change">${change === 0 ? 'Stable' : (change > 0 ? '+' : '') + formatNumber(change)}</small>`}
+            </span>`;
+          }).join('')}</span>
+        </summary>
+        <div class="api-info">
+          <p>${message}</p>
+          <p>Seules les demandes de prix réussies sont comptées. Les appels aux aires et aux corrections ne s’ajoutent pas.</p>
+          <p>Certains favoris iPhone ou une nouvelle tentative peuvent aussi demander les prix. Un trajet hors connexion peut ne pas être compté.</p>
+          ${technical.length ? `<p><b>Requêtes techniques, prix inclus</b> · ${technical.join(' · ')}</p>` : ''}
+          <p>Pour comparer les appareils actifs, choisis les mêmes 28 jours chez Apple et Google. Apple ne compte que les appareils qui partagent leurs données. Ces chiffres ne donnent pas un total de personnes uniques.</p>
+          <div class="store-links">
+            <a class="ghost" href="https://appstoreconnect.apple.com/analytics/app/6770921692/overview" target="_blank" rel="noopener noreferrer">Apple · Appareils actifs</a>
+            <a class="ghost" href="https://play.google.com/console/u/0/developers/5130624800963001569/app/4974573420398337108/app-dashboard" target="_blank" rel="noopener noreferrer">Google Play · Appareils actifs</a>
+          </div>
+        </div>
+      </details>`;
   }
 
   function storeDownloadSummary(payload) {
@@ -2346,6 +2444,7 @@
     if (activePoll) return;
     activePoll = window.setInterval(() => {
       refreshStoreDownloads();
+      refreshApiActivity();
       const dataActive = (state.data?.recentRuns ?? []).some((run) => ACTIVE_SYNC_STATUSES.has(run.status))
         || (state.home?.data?.activeRuns ?? []).length > 0;
       const releaseActive = state.releases.some((run) => ACTIVE_RELEASE_STATUSES.has(run.status))
