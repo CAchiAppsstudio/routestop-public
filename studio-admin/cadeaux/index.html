@@ -16,7 +16,7 @@
   <script defer src="./preview.js?v=20261213-amazon-variant"></script>
   <link rel="stylesheet" href="./editor.css?v=20261203-priority-first">
   <script defer src="./reorder.js?v=20261203-priority-first"></script>
-  <script defer src="./workspace.js?v=20261203-priority-first"></script>
+  <script defer src="./workspace.js?v=20261229-family-lists"></script>
 </head>
 <body class="gift-workspace">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -59,8 +59,10 @@
         <label class="form gift-recipient">Liste de <select data-recipient>
           <option value="anthony">Anthony</option>
           <option value="ludivine">Ludivine</option>
+          <option value="arthur">Arthur</option>
+          <option value="robin">Robin</option>
         </select></label>
-        <a class="quiet-button" href="https://liste-cadeau.cachitest.chatgpt.site/?pour=anthony&amp;theme=noel" target="_blank" rel="noopener noreferrer" data-public-list>Voir la liste publique ↗</a>
+        <a class="quiet-button" href="https://liste-cadeau.cachitest.chatgpt.site/?pour=anthony" target="_blank" rel="noopener noreferrer" data-public-list>Voir la liste publique ↗</a>
       </div>
       <p class="message" data-feedback role="status" hidden></p>
       <section class="work-section" aria-label="Gérer les cadeaux">
@@ -74,7 +76,7 @@
             <ul class="record-list" data-gift-list></ul>
           </div>
           <div class="form-panel gift-form-panel">
-            <h2>Ajouter un cadeau</h2>
+            <h2 data-gift-form-title>Ajouter un cadeau</h2>
             <form class="form" method="post" data-gift-form>
               <label>Lien du produit
                 <input type="url" name="url" inputmode="url" required maxlength="2000" placeholder="https://" aria-describedby="gift-import-status">
@@ -101,6 +103,7 @@
               <label>Détail ou variante<textarea name="description" required maxlength="300" rows="2" placeholder="Ex. Taille M, coloris noir"></textarea></label>
               <label class="gift-priority-control"><input type="checkbox" name="priority"> Prioritaire</label>
               <button class="button" type="submit" disabled>Valider l’ajout</button>
+              <button class="quiet-button" type="button" data-edit-cancel hidden>Annuler la modification</button>
             </form>
           </div>
         </div>

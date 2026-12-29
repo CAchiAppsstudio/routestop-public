@@ -7,6 +7,8 @@
   const listStatus = $("[data-list-status]");
   const retry = $("[data-retry]");
   const form = $("[data-gift-form]");
+  const formTitle = $("[data-gift-form-title]");
+  const cancelEdit = $("[data-edit-cancel]");
   const submit = form.querySelector('button[type="submit"]');
   const feedback = $("[data-feedback]");
   const dialog = $("[data-remove-dialog]");
@@ -16,6 +18,7 @@
   let pending = false;
   let available = false;
   let selectedGift = null;
+  let editing = null;
   let focusAfterSave = null;
   let visibleRows = [];
   const isPriority = ({ gift }) => gift.priority === true;
@@ -51,6 +54,7 @@
   function updateControls() {
     submit.disabled = !access || !available || pending || preview.busy;
     recipient.disabled = pending;
+    cancelEdit.disabled = pending;
     for (const field of form.querySelectorAll("input, select, textarea")) field.disabled = pending;
     for (const control of list.querySelectorAll("button, input")) {
       control.disabled = pending || !available || control.dataset.boundary === "true";
@@ -65,7 +69,25 @@
     return null;
   }
 
-  function renderGift({ id, gift }, groupSize) {
+  function resetForm(row = null) {
+    editing = row;
+    form.reset();
+    if (row) {
+      const gift = row.gift;
+      for (const name of ["url", "title", "category", "description", "image"]) {
+        form.elements[name].value = gift[name] ?? "";
+      }
+      form.elements.price.value = typeof gift.price === "number" ? String(gift.price) : "";
+      form.elements.priority.checked = gift.priority === true;
+    }
+    preview.reset();
+    formTitle.textContent = row ? "Modifier le cadeau" : "Ajouter un cadeau";
+    submit.textContent = row ? "Enregistrer la modification" : "Valider l’ajout";
+    cancelEdit.hidden = !row;
+  }
+
+  function renderGift(row, groupSize) {
+    const { id, gift } = row;
     const person = gift.person;
     const item = document.createElement("li");
     item.dataset.giftId = id;
@@ -132,7 +154,23 @@
       dialog.returnValue = "cancel";
       dialog.showModal();
     });
-    actions.append(grip, priority, remove);
+    actions.append(grip, priority);
+    if (person === "arthur" || person === "robin") {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "quiet-button";
+      edit.dataset.action = "edit";
+      edit.textContent = "Modifier";
+      edit.setAttribute("aria-label", "Modifier " + gift.title);
+      edit.addEventListener("click", () => {
+        if (!access || !available || pending || recipient.value !== person) return;
+        showFeedback();
+        resetForm(row);
+        form.elements.title.focus();
+      });
+      actions.append(edit);
+    }
+    actions.append(remove);
     item.append(detail, actions);
     return item;
   }
@@ -243,30 +281,47 @@
       form.elements.image.focus();
       return;
     }
+    const original = editing?.gift;
+    const person = recipient.value;
+    if (original && original.person !== person) return;
+    const sameProduct = original?.url === url.href;
     const checkedAt = price === null ? null : preview.checkedAt(url.href, price);
     const gift = {
-      person: recipient.value,
+      ...original,
+      person,
       title,
       url: url.href,
       category,
       description,
       priority: form.elements.priority.checked,
-      merchant: url.hostname.replace(/^www\./, ""),
-      priceStatus: checkedAt ? "verified" : "unverified",
+      merchant: sameProduct ? original.merchant : url.hostname.replace(/^www\./, ""),
       currency: "EUR",
-      ...(price === null ? {} : { price, priceType: "fixed" }),
-      ...(image ? { image: image.href } : {}),
-      ...(checkedAt ? { checkedAt, lastAttemptAt: checkedAt } : {}),
     };
-    const saved = await save(
-      () => client.from("studio_gifts").insert({ gift }).select("id").single(),
-      "Cadeau ajouté à la liste publique.",
-      "L’ajout n’a pas pu être confirmé. Vérifie la liste avant de réessayer.",
-    );
-    if (saved) {
-      form.reset();
-      preview.reset();
+    if (image) gift.image = image.href;
+    else delete gift.image;
+
+    if (!sameProduct || price !== (original?.price ?? null) || checkedAt) {
+      for (const key of ["price", "priceType", "minPrice", "maxPrice", "priceSource", "priceLabel", "checkedAt", "lastAttemptAt"]) {
+        delete gift[key];
+      }
+      gift.priceStatus = checkedAt ? "verified" : "unverified";
+      if (price !== null) Object.assign(gift, { price, priceType: "fixed" });
+      if (checkedAt) Object.assign(gift, { checkedAt, lastAttemptAt: checkedAt });
     }
+
+    const row = editing;
+    if (row) focusAfterSave = { id: row.id, action: "edit" };
+    const saved = await save(
+      () => row
+        ? client.from("studio_gifts").update({ gift }).eq("id", row.id).is("removed_at", null)
+          .eq("gift->>person", person).eq("gift", JSON.stringify(original)).select("id").maybeSingle()
+        : client.from("studio_gifts").insert({ gift }).select("id").single(),
+      row ? "Modification enregistrée." : "Cadeau ajouté à la liste publique.",
+      row
+        ? "La modification n’a pas pu être enregistrée. Vérifie la liste avant de réessayer."
+        : "L’ajout n’a pas pu être confirmé. Vérifie la liste avant de réessayer.",
+    );
+    if (saved) resetForm();
   });
 
   dialog.addEventListener("close", async () => {
@@ -279,11 +334,19 @@
       "Cadeau retiré de la liste publique.",
       "Le retrait n’a pas pu être confirmé. Vérifie la liste avant de réessayer.",
     );
+    if (editing?.id === id && !visibleRows.some(row => row.id === id)) resetForm();
     if (access) recipient.focus();
   });
 
+  cancelEdit.addEventListener("click", () => {
+    const id = editing?.id;
+    resetForm();
+    const row = [...list.children].find(item => item.dataset.giftId === id);
+    row?.querySelector('[data-action="edit"]')?.focus();
+  });
   retry.addEventListener("click", loadList);
   recipient.addEventListener("change", () => {
+    if (editing) resetForm();
     showFeedback();
     loadList();
   });
@@ -304,8 +367,7 @@
         selectedGift = null;
         dialog.close("cancel");
       }
-      form.reset();
-      preview.reset();
+      resetForm();
       list.replaceChildren();
       updateControls();
       if (access) loadList();
