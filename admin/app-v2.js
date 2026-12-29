@@ -52,7 +52,7 @@
     home: ['L’essentiel', 'Accueil'],
     actions: ['Qualité', 'Signalements reçus'],
     links: ['Qualité', 'Prix à associer'],
-    areas: ['Qualité', 'Accès à vérifier'],
+    areas: ['Qualité', 'Qualité des aires'],
     data: ['Fraîcheur des informations', 'Mises à jour des données'],
     releases: ['Suivi technique', 'Livraisons'],
     stats: ['Diffusion', 'Téléchargements'],
@@ -79,6 +79,10 @@
 
   const state = {
     home: null,
+    areaChecks: null,
+    audit: null,
+    auditTab: null,
+    auditCheckedAt: 0,
     reports: [],
     data: null,
     fuelLinkCandidates: null,
@@ -359,6 +363,10 @@
 
   function clearState() {
     state.home = null;
+    state.areaChecks = null;
+    state.audit = null;
+    state.auditTab = null;
+    state.auditCheckedAt = 0;
     state.reports = [];
     state.data = null;
     state.fuelLinkCandidates = null;
@@ -504,19 +512,54 @@
     );
   }
 
+  async function loadAreaChecks() {
+    const rows = await query(client.from('admin_area_review_checks').select('dossier_id,verified_at'));
+    return new Map(rows.map(row => [row.dossier_id, row.verified_at]));
+  }
+
+  async function saveAreaCheck(id) {
+    const table = () => client.from('admin_area_review_checks');
+    const { data, error } = await table().insert({ dossier_id: id }).select('dossier_id,verified_at').single();
+    if (error && error.code !== '23505') throw error;
+    const row = error ? await query(table().select('dossier_id,verified_at').eq('dossier_id', id).single()) : data;
+    state.areaChecks?.set(id, row.verified_at);
+    if (state.home) renderHome();
+    return row;
+  }
+
+  function pendingAccess() {
+    return state.areaChecks && window.RouteStopAreaReviewData?.pending?.filter(record => !state.areaChecks.has(record.id)).length;
+  }
+
+  async function loadQuality() {
+    if (!window.RouteStopQuality) return null;
+    state.auditCheckedAt = Date.now();
+    return window.RouteStopQuality.load(client, state.audit).catch(() => null);
+  }
+
+  async function saveDecision(token, decision) {
+    const report = state.audit;
+    if (!report?.findings.some(item => item.token === token)) throw new Error('Dossier expiré');
+    const saved = await query(client.from('admin_catalog_reviews')
+      .upsert({ token, decision }, { onConflict: 'token' }).select('token,decision,decided_at').single());
+    if (report !== state.audit) throw new Error('Recharger les décisions');
+    report.decisions.set(token, saved);
+    if (state.home) renderHome();
+    return saved;
+  }
+
+  function renderAreas() {
+    const access = container => {
+      if (state.areaChecks && window.RouteStopAreaReview) window.RouteStopAreaReview.mount(container, state.areaChecks, saveAreaCheck);
+      else container.innerHTML = errorMarkup('Dossiers d’accès indisponibles.');
+    };
+    if (!window.RouteStopQuality) return access($('areas-view'));
+    window.RouteStopQuality.mount($('areas-view'), state.audit, state.auditTab, pendingAccess, access, saveDecision);
+  }
+
   async function loadView(view, force = false) {
     if (!client || !session || state.loading.has(view)) return;
-    if (view === 'areas') {
-      if (!window.RouteStopAreaReview) {
-        $('areas-view').innerHTML = errorMarkup('Le dossier des aires est indisponible. Recharge la page.');
-        showFeedback('Dossier non chargé.');
-        return;
-      }
-      window.RouteStopAreaReview.mount($('areas-view'));
-      showFeedback('Dossier du 18/10/2026 · lecture seule');
-      return;
-    }
-    if (state.loaded.has(view) && !force) {
+    if (view !== 'areas' && state.loaded.has(view) && !force) {
       renderView(view);
       return;
     }
@@ -532,12 +575,14 @@
       }
       if (view === 'home') {
         const owner = session;
-        const [home, operations, emailQuota, downloads, activity] = await Promise.all([
+        const [home, operations, emailQuota, downloads, activity, areaChecks, audit] = await Promise.all([
           query(client.rpc('admin_home_v2')),
           query(client.rpc('admin_operations_v1')),
           query(client.rpc('admin_email_quota_v1')),
           queryOptional(client.rpc('admin_store_downloads_v1'), null),
           loadApiActivity(),
+          loadAreaChecks().catch(() => null),
+          loadQuality(),
         ]);
         if (owner?.user?.id !== session?.user?.id) return;
         state.home = home;
@@ -545,6 +590,15 @@
         state.emailQuota = emailQuota;
         state.storeDownloads = downloads;
         state.apiActivity = activity;
+        state.areaChecks = areaChecks;
+        state.audit = audit;
+      } else if (view === 'areas') {
+        const owner = session.user.id;
+        const [areaChecks, audit] = await Promise.all([loadAreaChecks().catch(() => null), loadQuality()]);
+        if (owner !== session?.user?.id) return;
+        state.areaChecks = areaChecks;
+        state.audit = audit;
+        if (state.home) renderHome();
       } else if (view === 'actions') {
         state.reports = await query(client
           .from('station_reports')
@@ -595,6 +649,7 @@
 
   function renderView(view) {
     if (view === 'home') renderHome();
+    else if (view === 'areas') renderAreas();
     else if (view === 'actions') renderReports();
     else if (view === 'data') renderData();
     else if (view === 'links') renderFuelLinks();
@@ -605,6 +660,7 @@
 
   function handleNavigationAction(event) {
     const button = event.target.closest('[data-go-view]');
+    if (button?.dataset.goView === 'areas') state.auditTab = button.dataset.auditTab || null;
     if (button) setView(button.dataset.goView);
   }
 
@@ -621,10 +677,15 @@
     const reviews = rows.filter(isOsmReviewOnly).length;
     const recentWaiting = rows.filter(run => isSyncDataFresh(run) && run.metadata?.deferred).length;
     const pendingReports = payload.reports?.pending;
-    const dossierCount = window.RouteStopAreaReviewData?.pending?.length;
+    const dossierCount = pendingAccess();
     const downloads = storeDownloadSummary(state.storeDownloads);
     const count = value => value == null ? '—' : formatNumber(value);
     const cards = [
+      window.RouteStopQuality ? { widget: window.RouteStopQuality.widget(state.audit, dossierCount) } : {
+        view: 'areas', icon: '◇', label: 'Qualité des aires', value: count(dossierCount),
+        detail: 'Contrôle indisponible · dossiers d’accès en attente',
+        action: 'Voir les accès', tone: '',
+      },
       {
         view: 'data', icon: '↻', label: 'Données à actualiser', value: syncKnown ? count(pendingSyncs) : '—',
         detail: !syncKnown ? 'État à vérifier' : `${pendingSyncs ? 'sources anciennes ou non vérifiées' : 'Toutes les sources sont récentes'}${recentFailures ? ` · ${recentFailures} essai${recentFailures > 1 ? 's' : ''} échoué${recentFailures > 1 ? 's' : ''}` : ''}${recentWaiting ? ` · ${recentWaiting} reprise(s) en attente` : ''}${reviews ? ` · ${reviews} zone(s) avec des fiches à vérifier, sans bloquer les autres aires` : ''}`,
@@ -634,11 +695,6 @@
         view: 'actions', icon: '✉', label: 'Signalements reçus', value: count(pendingReports),
         detail: pendingReports == null ? 'Nombre non disponible' : pendingReports ? 'en attente de ta réponse' : 'Aucun signalement en attente',
         action: 'Lire et traiter', tone: '',
-      },
-      {
-        view: 'areas', icon: '◇', label: 'Aires à vérifier', value: count(dossierCount),
-        detail: dossierCount == null ? 'Dossier non disponible' : 'dossiers d’accès en attente',
-        action: 'Vérifier les accès et les prix', tone: '',
       },
       {
         view: 'stats', icon: '↓', label: 'Téléchargements connus', value: count(downloads.total),
@@ -653,7 +709,7 @@
       ${renderQuotaOverview()}
       ${renderApiActivity($('home-view').querySelector?.('.api-activity')?.open)}
       <div class="dashboard-grid">
-        ${cards.map(card => `<button type="button" class="dashboard-tile ${card.tone}" data-go-view="${card.view}" aria-haspopup="dialog">
+        ${cards.map(card => card.widget || `<button type="button" class="dashboard-tile ${card.tone}" data-go-view="${card.view}" aria-haspopup="dialog">
           <span class="tile-top"><span class="tile-icon" aria-hidden="true">${card.icon}</span><span class="tile-label">${escapeHtml(card.label)}</span></span>
           <span class="tile-value">${escapeHtml(card.value)}</span>
           <span class="tile-detail">${escapeHtml(card.detail)}</span>
@@ -2445,6 +2501,15 @@
     activePoll = window.setInterval(() => {
       refreshStoreDownloads();
       refreshApiActivity();
+      if (window.RouteStopQuality && activeView === 'home' && session && document.visibilityState === 'visible'
+        && !state.loading.has('home') && Date.now() - state.auditCheckedAt >= 1800000) {
+        const currentSession = session;
+        loadQuality().then(report => {
+          if (currentSession !== session || activeView !== 'home' || state.loading.has('home')) return;
+          state.audit = report;
+          renderHome();
+        });
+      }
       const dataActive = (state.data?.recentRuns ?? []).some((run) => ACTIVE_SYNC_STATUSES.has(run.status))
         || (state.home?.data?.activeRuns ?? []).length > 0;
       const releaseActive = state.releases.some((run) => ACTIVE_RELEASE_STATUSES.has(run.status))

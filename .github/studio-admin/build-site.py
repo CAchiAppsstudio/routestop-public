@@ -17,6 +17,8 @@ ROUTESTOP = (
     "area-review.css",
     "area-review-data.js",
     "area-review.js",
+    "catalog-quality.css",
+    "catalog-quality.js",
 )
 HEADERS = """/*
   Referrer-Policy: no-referrer
@@ -57,7 +59,6 @@ def studio_routestop(page: str) -> str:
             'src="../admin/vendor/supabase-js-2.105.1.js"></script>\n'
             '    <script src="../session.js?v=20261126-apple-code"></script>'
         ),
-        './app-v2.js?v=20261124-source-recovery': './app-v2.js?v=20261229-studio-activity',
         './styles-v2.css?v=20261114-downloads-known': './styles-v2.css?v=20261229-studio-activity',
     }
     for original, studio in additions.items():
