@@ -105,6 +105,7 @@
   };
 
   let client = null;
+  const resetCatalogue = window.RouteStopCatalogue?.(() => client);
   let iphoneWidget = null;
   let session = null;
   let sessionSubscription;
@@ -364,6 +365,7 @@
   }
 
   function clearState() {
+    resetCatalogue?.();
     state.home = null;
     state.areaChecks = null;
     state.audit = null;
