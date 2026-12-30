@@ -106,6 +106,7 @@
   };
 
   let client = null;
+  const resetCatalogue = window.RouteStopCatalogue?.(() => client);
   let session = null;
   let studioSessionTimer;
   let leavingStudioRoute = false;
@@ -362,6 +363,7 @@
   }
 
   function clearState() {
+    resetCatalogue?.();
     state.home = null;
     state.areaChecks = null;
     state.audit = null;

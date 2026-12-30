@@ -10,6 +10,7 @@
       content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     />
     <title>RouteStop Admin</title>
+    <link rel="stylesheet" href="./fr-catalogue.css?v=1" />
     <link rel="icon" type="image/png" href="../assets/icon.png?v=relief-a" />
     <link rel="stylesheet" href="./styles-v2.css?v=20261114-downloads-known" />
     <link rel="stylesheet" href="./area-review.css?v=20261027-aires" />
@@ -93,6 +94,7 @@
             <div><h2>Tableau de bord</h2><p id="admin-feedback" class="hint" role="status"></p></div>
             <div class="dashboard-tools">
               <button id="refresh-btn" class="ghost" type="button">↻ Recharger</button>
+              <button id="fr-open" type="button" aria-haspopup="dialog">Modifier une aire</button>
               <button id="tools-btn" class="ghost" data-go-view="maintenance" type="button">Outils <span id="tools-alert"></span></button>
             </div>
           </div>
@@ -150,6 +152,7 @@
     <script src="./area-review-data.js?v=20261027-aires"></script>
     <script src="./area-review.js?v=20261130-area-checks"></script>
     <script src="./catalog-quality.js?v=20261216"></script>
-    <script src="./app-v2.js?v=20261229-studio-quality"></script>
+  <script src="./fr-catalogue.js?v=1"></script>
+  <script src="./app-v2.js?v=20261230-catalogue"></script>
   </body>
 </html>

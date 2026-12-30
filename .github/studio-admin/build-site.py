@@ -19,6 +19,8 @@ ROUTESTOP = (
     "area-review.js",
     "catalog-quality.css",
     "catalog-quality.js",
+    "fr-catalogue.js",
+    "fr-catalogue.css",
 )
 HEADERS = """/*
   Referrer-Policy: no-referrer
