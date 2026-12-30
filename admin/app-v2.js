@@ -106,7 +106,11 @@
   };
 
   let client = null;
-  const resetCatalogue = window.RouteStopCatalogue?.(() => client);
+  const health = window.RouteStopHealth?.(() => client, () => setView('data'), REGION_LABELS);
+  const resetCatalogue = window.RouteStopCatalogue?.(() => client, () => {
+    health?.invalidate();
+    health?.mount($('home-view'));
+  });
   let session = null;
   let studioSessionTimer;
   let leavingStudioRoute = false;
@@ -364,6 +368,7 @@
 
   function clearState() {
     resetCatalogue?.();
+    health?.reset();
     state.home = null;
     state.areaChecks = null;
     state.audit = null;
@@ -566,6 +571,7 @@
       return;
     }
 
+    if (view === 'home') health?.invalidate();
     state.loading.add(view);
     const viewElement = viewRenderTarget(view);
     if (viewElement) viewElement.innerHTML = loadingMarkup(VIEW_TITLES[view][1].toLowerCase());
@@ -719,6 +725,7 @@
         </button>`).join('')}
       </div>
     `;
+    health?.mount($('home-view'));
   }
 
   function kpiCard(label, value, detail) {
@@ -2651,6 +2658,7 @@
   }
 
   function isAutomaticRetryPending(run) {
+    if (health?.reviewOnly(run)) return false;
     if (isNotApplicable(run) || !['error', 'partial'].includes(run?.status)) return false;
     if (run?.metadata?.provider === 'geofabrik' && run.metadata.retryable === false) return false;
     if (!isTransientSyncError(run) && !run.metadata?.retryable && run.status !== 'partial') return false;
@@ -2665,7 +2673,7 @@
 
   function isActionableDataRun(run) {
     if (!run || isNotApplicable(run) || ACTIVE_SYNC_STATUSES.has(run.status)) return false;
-    if (isOsmReviewOnly(run) && isSyncDataFresh(run)) return false;
+    if (health?.reviewOnly(run) || (isOsmReviewOnly(run) && isSyncDataFresh(run))) return false;
     if (!['error', 'partial', 'never'].includes(run.status) && isSyncDataFresh(run)) return false;
     return !isAutomaticRetryPending(run);
   }
@@ -2696,6 +2704,7 @@
   }
 
   function syncRunStatusLabel(run) {
+    if (health?.reviewOnly(run)) return 'Collecte reçue · fiches à vérifier';
     if (isNotApplicable(run)) return 'Non applicable';
     if (isOsmReviewOnly(run)) return isSyncDataFresh(run) ? 'Collecte reçue · fiches à vérifier' : 'Données anciennes · fiches à vérifier';
     if (run?.status === 'success' && !isSyncDataFresh(run)) return 'Données anciennes';

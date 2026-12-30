@@ -11,7 +11,7 @@
     return unique([...base.filter(item => !excluded.has(key(item))), ...added]);
   }
 
-  window.RouteStopCatalogue = function mount(getClient) {
+  window.RouteStopCatalogue = function mount(getClient, onSaved) {
     const dialog = document.createElement('dialog');
     dialog.className = 'fr-editor';
     dialog.setAttribute('aria-labelledby', 'fr-title');
@@ -166,6 +166,7 @@
         });
         if (ticket !== sequence) return;
         if (error || !data) throw Error();
+        onSaved?.();
         await select(row, true);
       } catch {
         if (sequence === ticket) {
@@ -195,5 +196,219 @@
       } catch { if (ticket === sequence) say('Catalogue indisponible. Ferme puis réessaie.'); }
     };
     return () => { if (dialog.open) dialog.close(); clear(); areas = []; };
+  };
+})();
+
+(() => {
+  const reasons = {
+    services_not_documented: 'Services non renseignés. Fiche conservée.',
+    linked_highway_conflict: 'Autoroutes contradictoires. Nouvel accès non ajouté.',
+    identity_or_motorway_unconfirmed: 'Identifiant ou accès autoroutier non confirmé.',
+    incomplete_relation: 'Données cartographiques incomplètes.',
+    new_identity: 'Nouvelle aire non confirmée.',
+    coordinates_changed: 'Position différente.', position_changed: 'Déplacement inhabituel.',
+    name_changed: 'Nom différent.', highway_changed: 'Autoroute différente.',
+    access_changed: 'Accès ou sens différent.', brand_changed: 'Changement de marque.',
+    empty_services: 'Liste des services vide.', missing_tenant: 'Enseigne absente de la source.',
+    fuel_link_changed: 'Pompe différente.', response_unavailable: 'Réponse non reçue.'
+  };
+  const labels = {missing:'Contrôle en retard', unknown:'Date inconnue', stale:'Données anciennes',
+    error:'Échec de collecte', partial:'Collecte partielle'};
+  const date = value => new Date(value).toLocaleString('fr-FR', {
+    day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Paris'
+  });
+  const join = parts => parts.filter(Boolean).join(' · ');
+  function node(tag, text, style) {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (style) element.className = style;
+    return element;
+  }
+  function button(text, action) {
+    const control = node('button', text, 'ghost');
+    control.type = 'button';
+    control.onclick = action;
+    return control;
+  }
+  function changes(entry) {
+    const lines = [];
+    for (const field of ['tenants_add','tenants_remove','services_add','services_remove']) {
+      const positive = field.endsWith('_add');
+      for (const label of entry.after[field].filter(value => !entry.before[field].includes(value))) {
+        lines.push((positive ? 'Ajout : ' : 'Retrait : ') + label);
+      }
+      for (const label of entry.before[field].filter(value => !entry.after[field].includes(value))) {
+        lines.push((positive ? 'Ajout annulé : ' : 'Retrait annulé : ') + label);
+      }
+    }
+    return join(lines) || 'Correction des enseignes ou services';
+  }
+
+  window.RouteStopHealth = function setup(getClient, openData, regions) {
+    const dialog = node('dialog', '', 'fr-editor fr-health');
+    dialog.setAttribute('aria-labelledby', 'fr-health-title');
+    const header = node('header');
+    const title = node('h2','Santé des aires');
+    title.id = 'fr-health-title';
+    const close = button('Fermer ✕', () => dialog.close());
+    header.append(title,close);
+    const notice = node('p');
+    notice.setAttribute('role','status');
+    const content = node('div');
+    dialog.append(header,notice,content);
+    document.body.append(dialog);
+    let version = 0;
+    let pending = null;
+    let saving = false;
+    let operatorCheck = null;
+    dialog.oncancel = event => { if (saving) event.preventDefault(); };
+    function reset() {
+      version++;
+      pending = null;
+      operatorCheck = null;
+      if (dialog.open) dialog.close();
+      content.replaceChildren();
+      notice.textContent = '';
+    }
+    async function read() {
+      const {data,error} = await getClient().rpc('admin_fr_health_v1');
+      if (error || ![data?.reviews,data?.issues,data?.history,data?.backups].every(Array.isArray)) throw Error();
+      return data;
+    }
+    function row(name, info, action) {
+      const box = node('div','','fr-health-row');
+      const text = node('div');
+      text.append(node('strong',name),node('small',info));
+      box.append(text);
+      if (action) box.append(action);
+      return box;
+    }
+    function group(name, expanded) {
+      const panel = node('details');
+      panel.open = expanded;
+      panel.append(node('summary',name));
+      content.append(panel);
+      return panel;
+    }
+    async function download(backup, control) {
+      const ticket = version;
+      control.disabled = true;
+      try {
+        const {data,error} = await getClient().rpc('admin_fr_backup_v1',{p_day:backup.day});
+        if (ticket !== version || !dialog.open) return;
+        if (error || data?.version !== 1 || data.areas?.length !== backup.count || data.updates?.length !== backup.count) throw Error();
+        const link = node('a');
+        link.download = 'RouteStop-France-' + backup.day + '.json';
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href),30000);
+      } catch {
+        if (ticket === version) notice.textContent = 'Copie indisponible. Recharge la page.';
+      } finally { control.disabled = false; }
+    }
+    async function undo(entry) {
+      if (saving || !window.confirm('Annuler cette correction pour ' + join([entry.name,entry.road,entry.direction]) +
+        ' ?\n' + changes(entry) + '\nSeuls les enseignes et services seront rétablis.')) return;
+      const ticket = version;
+      saving = close.disabled = true;
+      content.inert = true;
+      try {
+        const {data,error} = await getClient().rpc('admin_fr_restore_v1',{p_change:entry.id});
+        if (ticket !== version) return;
+        notice.textContent = !error && data === true ? 'Correction annulée. Historique mis à jour.'
+          : 'Restauration non confirmée. Vérifie la dernière correction.';
+      } catch {
+        if (ticket === version) notice.textContent = 'Réponse non reçue. Vérifie l’historique avant de réessayer.';
+      } finally {
+        saving = close.disabled = content.inert = false;
+        if (ticket === version) {
+          content.replaceChildren();
+          pending = null;
+          mount(document.getElementById('home-view'),true);
+        }
+      }
+    }
+    function show(data, failures, restored) {
+      content.replaceChildren();
+      if (!restored) notice.textContent = '';
+      for (const issue of failures) {
+        const source = issue.source === 'fuel_prices_gov' ? 'Prix du carburant' :
+          issue.source === 'service_areas_operator' ? 'Exploitants' : regions[issue.region] || 'OpenStreetMap';
+        content.append(row(source,join([labels[issue.kind] || 'À contrôler', issue.dataAsOf && 'Source du ' + date(issue.dataAsOf)])));
+      }
+      const technical = button('Voir les dates et les zones →', () => { dialog.close(); openData(); });
+      content.append(technical);
+      const backup = data.backups[0];
+      if (!backup?.fresh) content.append(node('p','Sauvegarde manquante ou en retard.','fr-health-alert'));
+      const reviews = group('À vérifier (' + data.reviews.length + ')', data.reviews.length>0 && !restored);
+      if (!data.reviews.length) reviews.append(node('p','Aucun écart signalé par les dernières collectes disponibles.'));
+      for (const item of data.reviews) {
+        const detail = join([reasons[item.reason] || 'À contrôler.',item.detail,item.previousRoad && 'Fiche existante : ' + item.previousRoad,
+          regions[item.region],item.syncedAt && 'Fiche du ' + date(item.syncedAt),item.excluded && 'Exclue des trajets']);
+        const edit = item.syncedAt && !item.excluded && ['missing_tenant','empty_services','services_not_documented'].includes(item.reason)
+          ? button('Voir les services', () => {
+            dialog.close();
+            document.getElementById('fr-open').click();
+            const search = document.getElementById('fr-search');
+            search.value = item.name;
+            search.dispatchEvent(new Event('input'));
+          }) : null;
+        reviews.append(row(join([item.name,item.road,item.direction]),detail,edit));
+      }
+      const history = group('Historique des corrections',restored);
+      history.append(node('p','Enseignes et services · 50 dernières corrections sur 90 jours.'));
+      if (!data.history.length) history.append(node('p','Aucune correction depuis l’activation du suivi.'));
+      for (const entry of data.history) {
+        history.append(row(join([entry.name,entry.road,entry.direction]),join([date(entry.at),changes(entry)]),
+          entry.current ? button('Restaurer', () => undo(entry)) : null));
+      }
+      const copies = group('Sauvegardes du catalogue',false);
+      copies.append(node('p','Les sept dernières copies disponibles. Le téléchargement ne modifie aucune fiche.'));
+      for (const copy of data.backups) {
+        copies.append(row(date(copy.at),copy.count + ' accès',button('Télécharger',event => download(copy,event.currentTarget))));
+      }
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    async function mount(home, restored = false) {
+      const card = home?.querySelector('.dashboard-tile[data-go-view="data"]');
+      if (!card || !getClient()) return;
+      const ticket = version;
+      try {
+        pending ??= read();
+        const data = await pending;
+        if (ticket !== version || !card.isConnected) return;
+        const failures = data.issues.filter(item => item.kind !== 'review');
+        operatorCheck = data.issues.find(item => item.kind === 'review' && item.source === 'service_areas_operator');
+        const backup = data.backups[0];
+        const urgent = failures.length + (backup?.fresh ? 0 : 1);
+        card.classList.toggle('has-pending',urgent>0);
+        card.classList.toggle('attention',!urgent && data.reviews.length>0);
+        card.querySelector('.tile-label').textContent = 'Santé des aires';
+        card.querySelector('.tile-value').textContent = urgent ? urgent + (urgent>1 ? ' alertes' : ' alerte') :
+          data.reviews.length ? data.reviews.length + ' à vérifier' : 'À jour';
+        card.querySelector('.tile-detail').textContent = join([urgent && data.reviews.length ? data.reviews.length + ' écarts à vérifier' : '',
+          backup?.fresh ? backup.count + ' accès sauvegardés le ' + date(backup.at) : 'Sauvegarde à contrôler']);
+        card.querySelector('.tile-action').textContent = 'Contrôler et restaurer →';
+        card.onclick = event => { event.stopPropagation(); show(data,failures,false); };
+        if (restored) show(data,failures,true);
+      } catch {
+        if (ticket !== version) return;
+        pending = null;
+        if (restored) notice.textContent = 'Historique indisponible. Recharge le tableau de bord.';
+        card.onclick = null;
+        card.querySelector('.tile-label').textContent = 'Santé des aires';
+        card.querySelector('.tile-value').textContent = 'À vérifier';
+        card.querySelector('.tile-detail').textContent = 'Bilan indisponible. Voir les sources.';
+        card.querySelector('.tile-action').textContent = 'Voir les dates et les zones →';
+      }
+    }
+    function reviewOnly(run) {
+      return run?.source === 'service_areas_operator' && run.status === 'partial' && !!run.finishedAt &&
+        Date.parse(operatorCheck?.checkedAt) === Date.parse(run.finishedAt);
+    }
+    return {mount,reset,reviewOnly,invalidate() { pending = null; }};
   };
 })();
