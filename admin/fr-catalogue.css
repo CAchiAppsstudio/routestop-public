@@ -34,3 +34,19 @@
   .dashboard-tools #fr-open { flex: 1 1 100%; }
   .fr-editor #fr-confirm button { width: 100%; margin-top: 6px; }
 }
+.fr-health { box-sizing: border-box; }
+.fr-health details { border-top: 1px solid var(--border); margin-top: 14px; }
+.fr-health summary { cursor: pointer; font-weight: 750; padding: 18px 0 6px; }
+.fr-health p { margin: 10px 0; font-size: .94rem; line-height: 1.45; }
+.fr-health .fr-health-alert { font-weight: bold; color: #b42330; }
+.fr-health-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 13px; margin: 10px 0; border-radius: 14px; background: var(--surface-soft);
+}
+.fr-health-row > div { flex: 1 1 225px; min-width: 0; }
+.fr-health-row small { display: block; }
+.fr-health .ghost { max-width: 100%; }
+@media (max-width: 460px) {
+  .fr-health-row .ghost { width: 100%; }
+  .fr-health header h2 { font-size: 1.12rem; }
+}
