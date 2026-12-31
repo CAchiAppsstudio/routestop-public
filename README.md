@@ -81,8 +81,9 @@ Les pages publiques d’information (accueil, support, confidentialité et
 suppression du compte) affichent le logo officiel CachiAppsStudio dans leur
 pied de page. Le logo RouteStop et les textes légaux sont conservés.
 
-Le PNG est repris sans modification du master du studio (SHA-256
-`928a21d052bb5729f0164b7a8c79a706e5c832222eb2b3c95aabed351d4d59fb`).
+Les SVG sont repris sans modification du master vectoriel validé le 31 décembre 2026 :
+logo complet `assets/cachi-appsstudio-logo-vectoriel.svg` et symbole
+`assets/cachi-appsstudio-symbole-vectoriel.svg` pour les petits emplacements.
 Une plaque blanche en garantit la lisibilité, quel que soit le thème. La
 signature s’adapte aux petits écrans. Conserver cette signature lors des
 prochaines mises à jour et réutiliser le logo officiel sur les futurs sites.
