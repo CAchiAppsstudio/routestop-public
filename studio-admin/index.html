@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/cachi-appsstudio-symbole-vectoriel.svg">
   <link rel="preload" as="image" href="./assets/cachi-appsstudio-logo-vectoriel.svg" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=20261231-hd">
+  <link rel="stylesheet" href="./style.css?v=20261231-hd-brush">
   <script src="./intro.js?v=20261129-steady"></script>
   <script defer src="/admin/config.js"></script>
   <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
@@ -38,11 +38,57 @@
       <span class="ink-frame"><svg class="ink-signature" viewBox="12 0 1512 1310" role="img" aria-labelledby="studio-signature-title">
         <title id="studio-signature-title">CachiAppsStudio</title>
         <defs>
-          <clipPath id="ink-symbol-bounds"><rect x="12" y="0" width="1512" height="1045"/></clipPath>
-          <clipPath id="ink-wordmark-bounds"><rect x="12" y="1045" width="1512" height="265"/></clipPath>
+          <g id="ink-square-regions">
+            <rect id="ink-square-1" x="1041.05" y="324.50" width="28.93" height="28.11"/>
+            <rect id="ink-square-2" x="1059.78" y="382.00" width="27.22" height="27.54"/>
+            <rect id="ink-square-3" x="1026.89" y="417.93" width="43.11" height="42.07"/>
+            <rect id="ink-square-4" x="1065.00" y="475.54" width="39.00" height="40.46"/>
+            <rect id="ink-square-5" x="1008.47" y="536.00" width="45.53" height="45.74"/>
+            <rect id="ink-square-6" x="1095.00" y="527.00" width="59.00" height="59.00"/>
+            <rect id="ink-square-7" x="1175.57" y="559.00" width="31.96" height="30.00"/>
+            <rect id="ink-square-8" x="951.00" y="595.00" width="45.00" height="45.00"/>
+            <rect id="ink-square-9" x="1028.00" y="595.92" width="74.00" height="74.08"/>
+            <rect id="ink-square-10" x="1124.00" y="649.00" width="78.00" height="79.00"/>
+            <rect id="ink-square-11" x="956.81" y="670.00" width="58.19" height="58.00"/>
+            <rect id="ink-square-12" x="876.07" y="723.03" width="37.55" height="37.54"/>
+            <rect id="ink-square-13" x="1034.84" y="720.00" width="68.16" height="69.00"/>
+            <rect id="ink-square-14" x="817.06" y="772.50" width="33.23" height="33.07"/>
+            <rect id="ink-square-15" x="1003.45" y="789.00" width="33.55" height="33.00"/>
+            <rect id="ink-square-16" x="1026.45" y="832.41" width="30.52" height="30.53"/>
+            <rect id="ink-square-17" x="943.53" y="822.00" width="42.47" height="42.00"/>
+          </g>
+          <path id="ink-phone-region" d="M1131 426 H1263 A74 74 0 0 1 1337 500 V761 A74 74 0 0 1 1263 835 H1122" fill="none" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+          <mask id="ink-reveal-hd" x="12" y="0" width="1512" height="1310" maskUnits="userSpaceOnUse">
+            <path class="ink-brush" pathLength="1" d="M1050 292 C935 85 698 -4 468 91 C236 183 197 360 245 577 C295 790 475 924 667 926 C780 939 867 886 953 793"
+              fill="none" stroke="white" stroke-width="250" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect class="ink-complete" x="12" y="0" width="1512" height="1045" fill="white"/>
+            <use href="#ink-square-regions" fill="black"/>
+            <use href="#ink-phone-region" stroke="black"/>
+            <g class="ink-pixels" fill="white">
+              <use href="#ink-square-1"/>
+              <use href="#ink-square-2"/>
+              <use href="#ink-square-3"/>
+              <use href="#ink-square-4"/>
+              <use href="#ink-square-5"/>
+              <use href="#ink-square-6"/>
+              <use href="#ink-square-7"/>
+              <use href="#ink-square-8"/>
+              <use href="#ink-square-9"/>
+              <use href="#ink-square-10"/>
+              <use href="#ink-square-11"/>
+              <use href="#ink-square-12"/>
+              <use href="#ink-square-13"/>
+              <use href="#ink-square-14"/>
+              <use href="#ink-square-15"/>
+              <use href="#ink-square-16"/>
+              <use href="#ink-square-17"/>
+            </g>
+            <path class="ink-phone" pathLength="1" d="M1131 426 H1263 A74 74 0 0 1 1337 500 V761 A74 74 0 0 1 1263 835 H1122" fill="none" stroke="white" stroke-width="49" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect class="ink-phone-complete" x="12" y="0" width="1512" height="1045" fill="white"/>
+            <rect class="ink-wordmark" x="12" y="1045" width="1512" height="265" fill="white"/>
+          </mask>
         </defs>
-        <image class="ink-symbol-hd" href="./assets/cachi-appsstudio-logo-vectoriel.svg" x="12" y="0" width="1512" height="1310" clip-path="url(#ink-symbol-bounds)"/>
-        <image class="ink-wordmark" href="./assets/cachi-appsstudio-logo-vectoriel.svg" x="12" y="0" width="1512" height="1310" clip-path="url(#ink-wordmark-bounds)"/>
+        <image href="./assets/cachi-appsstudio-logo-vectoriel.svg" x="12" y="0" width="1512" height="1310" mask="url(#ink-reveal-hd)"/>
       </svg></span>
     </h1>
     <div class="studio-interaction">
