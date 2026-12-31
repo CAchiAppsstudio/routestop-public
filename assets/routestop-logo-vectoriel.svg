@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="violet" x2=".93" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#35236e"/><stop offset=".49" stop-color="#6425b5"/><stop offset=".73" stop-color="#8830bd"/><stop offset="1" stop-color="#cf408e"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".13" cy=".05" r=".94">
+      <stop stop-color="#ac96fa" stop-opacity=".18"/><stop offset="1" stop-color="#ab90f4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="satin" x1=".22" y1="0" x2=".77" y2="1">
+      <stop stop-color="#fff"/><stop offset=".46" stop-color="#fffdfd"/><stop offset=".84" stop-color="#f5f0fb"/><stop offset="1" stop-color="#e5dcef"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".4" y2="1"><stop stop-color="#faf6ff"/><stop offset=".5" stop-color="#d8c8e8"/><stop offset="1" stop-color="#987ab4"/></linearGradient>
+    <linearGradient id="sideLow" x1="0" y1=".35" x2="1" y2=".7"><stop stop-color="#a78abb"/><stop offset=".54" stop-color="#9877b3"/><stop offset="1" stop-color="#8765a4"/></linearGradient>
+    <linearGradient id="sideMid" x1="0" y1=".35" x2="1" y2=".7"><stop stop-color="#c3add6"/><stop offset=".54" stop-color="#b69aca"/><stop offset="1" stop-color="#a184bb"/></linearGradient>
+    <linearGradient id="sideTop" x1="0" y1=".35" x2="1" y2=".7"><stop stop-color="#e1d3ed"/><stop offset=".54" stop-color="#d5c3e4"/><stop offset="1" stop-color="#c2abd4"/></linearGradient>
+    <filter id="ambient" x="-.4" y="-.4" width="1.8" height="1.9"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="contact" x="-.4" y="-.4" width="1.8" height="1.9"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="silhouette" d="M304.6 530.3C289.4 530.2 283.8 510.2 296.9 502.6L724.6 254.5C739.8 245.7 757.4 260.2 752 276.9L604.7 735.8C599.9 750.8 578.7 750.7 574.1 735.6L523.1 570.2C520.9 563.1 514.4 558.2 506.9 558.1L304.6 530.3Z"/>
+    <g id="relief" transform="translate(-51 32)">
+      <use xlink:href="#silhouette" fill="#220643" opacity=".39" transform="translate(2 44)" filter="url(#ambient)"/>
+      <use xlink:href="#silhouette" fill="#280d45" opacity=".46" transform="translate(1 35)" filter="url(#contact)"/>
+      <use xlink:href="#silhouette" fill="url(#sideLow)" transform="translate(0 32)"/>
+      <use xlink:href="#silhouette" fill="url(#sideMid)" transform="translate(0 23)"/>
+      <use xlink:href="#silhouette" fill="url(#sideTop)" transform="translate(0 9)"/>
+      <use xlink:href="#silhouette" fill="url(#satin)" stroke="url(#edge)" stroke-width="3" stroke-linejoin="round" paint-order="stroke fill"/>
+    </g>
+    <g id="tile"><rect width="1024" height="1024" fill="url(#violet)"/><rect width="1024" height="1024" fill="url(#light)"/></g>
+    <clipPath id="corners"><rect width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+  <g id="art" clip-path="url(#corners)"><use xlink:href="#tile"/><use xlink:href="#relief"/></g>
+</svg>
