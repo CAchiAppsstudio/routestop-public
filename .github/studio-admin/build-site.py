@@ -10,6 +10,9 @@ SHARED = (
     "admin/vendor/supabase-js-2.105.1.js",
     "assets/icon.png",
     "assets/cachi-appsstudio-logo-928a21d052bb.png",
+    "assets/cachi-appsstudio-logo-vectoriel.svg",
+    "assets/cachi-appsstudio-symbole-vectoriel.svg",
+    "assets/routestop-logo-vectoriel.svg",
 )
 ROUTESTOP = (
     "app-v2.js",

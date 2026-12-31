@@ -10,9 +10,9 @@
   <title>CachiAppsStudio · Administration</title>
   <meta name="apple-mobile-web-app-title" content="CachiAppsStudio">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="./assets/cachi-appsstudio-logo-928a21d052bb.png">
-  <link rel="preload" as="image" href="./identity/brush-symbol.png" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=20261130-gifts">
+  <link rel="icon" type="image/svg+xml" href="./assets/cachi-appsstudio-symbole-vectoriel.svg">
+  <link rel="preload" as="image" href="./assets/cachi-appsstudio-logo-vectoriel.svg" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=20261231-hd">
   <script src="./intro.js?v=20261129-steady"></script>
   <script defer src="/admin/config.js"></script>
   <script defer src="/admin/vendor/supabase-js-2.105.1.js"></script>
@@ -35,85 +35,14 @@
   </header>
   <main class="shell studio-layout" id="main" tabindex="-1">
     <h1 class="studio-identity">
-      <span class="ink-frame"><svg class="ink-signature" viewBox="0 0 220 194" role="img" aria-labelledby="studio-signature-title">
+      <span class="ink-frame"><svg class="ink-signature" viewBox="12 0 1512 1310" role="img" aria-labelledby="studio-signature-title">
         <title id="studio-signature-title">CachiAppsStudio</title>
         <defs>
-          <clipPath id="ink-brush-bounds">
-            <path d="M18 0H160V32L145 42L136 60L112 95L119 102L129 106L135 100L146 105V133L114 142H18Z"/>
-          </clipPath>
-          <clipPath id="ink-wordmark-bounds">
-            <rect y="142" width="220" height="52"/>
-          </clipPath>
-          <g id="ink-square-regions">
-            <rect id="ink-square-1" x="147.5" y="34.7" width="4.6" height="4.7"/>
-            <rect id="ink-square-2" x="151" y="41.7" width="5" height="4.7"/>
-            <rect id="ink-square-3" x="152.9" y="48.5" width="5.9" height="6"/>
-            <rect id="ink-square-4" x="150" y="56.5" width="7.4" height="6.7"/>
-            <rect id="ink-square-5" x="155.3" y="63.6" width="6.5" height="6.4"/>
-            <rect id="ink-square-6" x="159" y="70.6" width="10.1" height="9.8"/>
-            <rect id="ink-square-7" x="147.6" y="73.1" width="6.3" height="6.2"/>
-            <rect id="ink-square-8" x="171.2" y="75.1" width="5.4" height="5.3"/>
-            <rect id="ink-square-9" x="148.8" y="80.4" width="12.3" height="11.6"/>
-            <rect id="ink-square-10" x="138.3" y="81.9" width="7.3" height="7"/>
-            <rect id="ink-square-11" x="163" y="87.4" width="15" height="15.2"/>
-            <rect id="ink-square-12" x="136.7" y="90.6" width="12.3" height="12.4"/>
-            <rect id="ink-square-13" x="150" y="97.7" width="12.65" height="13"/>
-            <rect id="ink-square-14" x="126" y="99.4" width="7.7" height="7.3"/>
-            <rect id="ink-square-15" x="142.2" y="103.4" width="5.6" height="5.7"/>
-            <rect id="ink-square-16" x="118.2" y="105.7" width="5.8" height="5.6"/>
-            <rect id="ink-square-17" x="111.5" y="110.3" width="5.4" height="5.1"/>
-            <rect id="ink-square-18" x="138.6" y="110.6" width="7.6" height="7.3"/>
-            <rect id="ink-square-19" x="148.2" y="112.8" width="6.7" height="6.5"/>
-            <rect id="ink-square-20" x="132.6" y="117.8" width="5.1" height="5"/>
-          </g>
-          <path id="ink-phone-region" d="M162 53H182Q201 53 201 70V106Q201 123 181 123H159V111H181Q188 111 188 103V73Q188 67 181 67H162Z"/>
-          <clipPath id="ink-phone-bounds">
-            <use href="#ink-phone-region"/>
-          </clipPath>
-          <mask id="ink-reveal" x="0" y="0" width="220" height="194" maskUnits="userSpaceOnUse">
-            <path class="ink-brush" clip-path="url(#ink-brush-bounds)" pathLength="1"
-              d="M150 37C127 9 92 -4 63 20C39 37 30 55 34 77C33 100 55 118 78 126C103 134 126 124 139 105"
-              fill="none" stroke="white" stroke-width="30" stroke-linecap="round"/>
-            <use href="#ink-square-regions" fill="black"/>
-            <g class="ink-pixels" fill="white">
-              <use href="#ink-square-1"/>
-              <use href="#ink-square-2"/>
-              <use href="#ink-square-3"/>
-              <use href="#ink-square-4"/>
-              <use href="#ink-square-5"/>
-              <use href="#ink-square-6"/>
-              <use href="#ink-square-7"/>
-              <use href="#ink-square-8"/>
-              <use href="#ink-square-9"/>
-              <use href="#ink-square-10"/>
-              <use href="#ink-square-11"/>
-              <use href="#ink-square-12"/>
-              <use href="#ink-square-13"/>
-              <use href="#ink-square-14"/>
-              <use href="#ink-square-15"/>
-              <use href="#ink-square-16"/>
-              <use href="#ink-square-17"/>
-              <use href="#ink-square-18"/>
-              <use href="#ink-square-19"/>
-              <use href="#ink-square-20"/>
-            </g>
-            <rect class="ink-wordmark" y="142" width="220" height="52" fill="white"/>
-            <rect class="ink-complete" width="220" height="142" fill="white"/>
-            <use href="#ink-phone-region" fill="black"/>
-          </mask>
-          <mask id="ink-phone-reveal" x="0" y="0" width="220" height="194" maskUnits="userSpaceOnUse">
-            <path class="ink-phone" pathLength="1" d="M167 59H183Q195 59 195 71V104Q195 116 183 116H164"
-              fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect class="ink-phone-complete" width="220" height="194" fill="white"/>
-          </mask>
+          <clipPath id="ink-symbol-bounds"><rect x="12" y="0" width="1512" height="1045"/></clipPath>
+          <clipPath id="ink-wordmark-bounds"><rect x="12" y="1045" width="1512" height="265"/></clipPath>
         </defs>
-        <g mask="url(#ink-reveal)">
-          <image href="./identity/brush-symbol.png" x="23" y="2" width="178" height="140"/>
-          <image href="./assets/cachi-appsstudio-logo-928a21d052bb.png" width="220" height="194" clip-path="url(#ink-wordmark-bounds)"/>
-        </g>
-        <g transform="translate(162 88) scale(1.14) translate(-162 -88)" clip-path="url(#ink-phone-bounds)">
-          <image href="./identity/brush-symbol.png" x="23" y="2" width="178" height="140" mask="url(#ink-phone-reveal)"/>
-        </g>
+        <image class="ink-symbol-hd" href="./assets/cachi-appsstudio-logo-vectoriel.svg" x="12" y="0" width="1512" height="1310" clip-path="url(#ink-symbol-bounds)"/>
+        <image class="ink-wordmark" href="./assets/cachi-appsstudio-logo-vectoriel.svg" x="12" y="0" width="1512" height="1310" clip-path="url(#ink-wordmark-bounds)"/>
       </svg></span>
     </h1>
     <div class="studio-interaction">
@@ -137,7 +66,7 @@
         <h2 id="projects-title">Applications</h2>
         <div class="project-index">
           <a class="project-row route-project" href="./routestop/" data-route hidden>
-            <img class="project-icon" src="./assets/icon.png" alt="" width="58" height="58">
+            <img class="project-icon" src="./assets/routestop-logo-vectoriel.svg" alt="" width="58" height="58">
             <div class="project-copy">
               <h3>RouteStop</h3>
               <p>Tableau de bord</p>
