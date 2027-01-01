@@ -864,6 +864,10 @@
     const automatic = state.storeDownloads?.automatic === true;
     const sync = Array.isArray(state.storeDownloads?.sync) ? state.storeDownloads.sync : [];
     const devices = state.storeDownloads?.deviceImport === true;
+    const appleUtc = summary.ios?.source === 'apple_first_downloads_utc';
+    const appleComparison = appleUtc
+      ? 'Dans App Store Connect, compare les premiers téléchargements de RouteStop en UTC, tous pays, jusqu’à la date du relevé.'
+      : 'Dans App Store Connect, compare les unités de RouteStop en heure du Pacifique, tous pays, jusqu’à la date du relevé.';
     const manualPlatforms = (devices ? ['ios'] : ['ios', 'android']).filter(platform => !automatic
       || !sync.some(row => row.platform === platform && row.status !== 'not_configured'));
     const details = row => row ? `Données au ${formatDateOnly(row.asOf)} · ${row.source === 'play_console_devices' ? 'Play Console · en attente de confirmation automatique' : row.source === 'manual_store_report' || !row.source ? 'relevé manuel' : 'rapport automatique'}`
@@ -895,8 +899,8 @@
         <div><strong>Android · ${summary.android ? formatNumber(summary.android.firstDownloads) : '—'}</strong><p class="hint">${escapeHtml(details(summary.android))}</p>${statusText('android')}</div>
       </div>
       ${summary.total === null ? '<p class="hint">Total indisponible : deux relevés valides avec la même date de début sont nécessaires.</p>' : ''}
-      ${devices ? `<p class="hint">Apple : premières unités de l’app. Android : nouveaux appareils, tous pays.</p>
-      <p class="hint">Pour comparer dans App Store Connect, choisis RouteStop → Unités → heure du Pacifique (UTC−8 en hiver, UTC−7 en été), pas UTC.</p>
+      ${devices ? `<p class="hint">Apple : ${appleUtc ? 'premiers téléchargements (UTC)' : 'premières unités de l’app'}. Android : nouveaux appareils, tous pays.</p>
+      <p class="hint">${appleComparison}</p>
       ${state.storeDownloads.deviceConflict ? '<p role="alert">Google a révisé ses chiffres. Seul le rapport automatique est affiché. Vérifie le nouvel export avant de le remplacer.</p>' : ''}
       <details class="download-entry"><summary>Importer un relevé Google Play plus récent</summary>
         <p class="hint">Facultatif : le serveur continue seul. Dans RouteStop, exporte les données brutes sur 30 jours en français : Acquisition d’appareils → Nouveaux appareils → Cumul → Quotidiennes → Tous les pays/régions. Inclus la dernière date du rapport automatique et uniquement des jours terminés.</p>
@@ -912,7 +916,7 @@
       <details class="small-help"><summary>Que comptent ces chiffres ?</summary><p class="hint">Mises à jour et réinstallations exclues. Une personne présente sur les deux plateformes peut compter deux fois. Ce total n’est pas un nombre d’utilisateurs uniques. Il additionne les derniers chiffres connus, pas nécessairement arrêtés au même jour. L’historique compare uniquement les relevés à date commune.${automatic ? ' Seuls les rapports récupérés et vérifiés actualisent les chiffres.' : ' Le relevé ne s’actualise pas automatiquement tant que le contrôle quotidien n’est pas activé.'}</p></details>
       ${manualPlatforms.length ? `
       <details class="download-entry"><summary>Mettre à jour un relevé</summary>
-        <p class="hint">Apple : « Unités » dans Tendances, filtrées sur RouteStop en heure du Pacifique. Choisir tous les pays et la même période.</p>
+        <p class="hint">${appleComparison}</p>
         <div class="store-links"><a class="ghost" href="https://appstoreconnect.apple.com/trends" target="_blank" rel="noopener noreferrer">Ouvrir App Store Connect</a>
         <a class="ghost" href="https://play.google.com/console/u/0/developers/5130624800963001569/app/4974573420398337108/statistics" target="_blank" rel="noopener noreferrer">Ouvrir Google Play</a></div>
         <form data-store-downloads class="store-download-form">
